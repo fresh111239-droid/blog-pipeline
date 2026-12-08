@@ -1,0 +1,114 @@
+name: Save ECONOTE daily Markdown
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Korean date in YYYY-MM-DD format'
+        required: true
+        type: string
+      markdown_b64:
+        description: 'Base64-encoded UTF-8 Markdown'
+        required: true
+        type: string
+      previous_blob:
+        description: 'Existing file blob SHA, or blank for a new file'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: econote-daily-markdown
+  cancel-in-progress: false
+
+jobs:
+  save:
+    if: github.repository == 'fresh111239-droid/blog-pipeline' && github.ref == 'refs/heads/main' && github.actor == 'fresh111239-droid'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and save the date file
+        env:
+          REPO_TOKEN: ${{ github.token }}
+          REPORT_DATE: ${{ inputs.date }}
+          REPORT_BASE64: ${{ inputs.markdown_b64 }}
+          PREVIOUS_BLOB: ${{ inputs.previous_blob }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import binascii
+          from datetime import date
+          import json
+          import os
+          import re
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          report_date = os.environ["REPORT_DATE"]
+          payload = os.environ["REPORT_BASE64"]
+          previous_blob = os.environ["PREVIOUS_BLOB"].strip()
+          try:
+              if date.fromisoformat(report_date).isoformat() != report_date:
+                  raise ValueError
+              if len(payload) > 60000:
+                  raise ValueError
+              body = base64.b64decode(payload, validate=True).decode("utf-8")
+          except (ValueError, binascii.Error, UnicodeError):
+              raise SystemExit("Invalid report date or UTF-8 Markdown payload.")
+
+          if not body.splitlines() or body.splitlines()[0] != f"# {report_date} | ECONOTE 취재 데이터":
+              raise SystemExit("The report heading does not match the date.")
+          if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|[?&](?:authkey|access_token)=", body, re.I):
+              raise SystemExit("The report appears to contain contact or credential data.")
+          if previous_blob and not re.fullmatch(r"[a-f0-9]{40}", previous_blob):
+              raise SystemExit("The previous blob SHA is invalid.")
+
+          endpoint = f"https://api.github.com/repos/fresh111239-droid/blog-pipeline/contents/daliymdfile/{report_date}.md"
+          headers = {
+              "Authorization": "Bearer " + os.environ["REPO_TOKEN"],
+              "Accept": "application/vnd.github+json",
+          }
+
+          def github(method, url, data=None):
+              request = Request(url, method=method, headers=headers)
+              if data is not None:
+                  request.add_header("Content-Type", "application/json")
+                  request.data = json.dumps(data).encode("utf-8")
+              try:
+                  with urlopen(request, timeout=30) as response:
+                      return json.load(response)
+              except HTTPError as exc:
+                  if method == "GET" and exc.code == 404:
+                      return None
+                  raise SystemExit(f"GitHub reported HTTP {exc.code} for {method}.")
+
+          current = github("GET", endpoint + "?ref=main")
+          if current and current.get("type") != "file":
+              raise SystemExit("The target is not a regular date file.")
+          if current and base64.b64decode(current["content"]) == body.encode("utf-8"):
+              print(f"The report is already stored: {current['html_url']}")
+              raise SystemExit(0)
+          if (current["sha"] if current else "") != previous_blob:
+              raise SystemExit("The current file differs from the expected revision. Read it again before retrying.")
+
+          actor = {
+              "name": "github-actions[bot]",
+              "email": "41898282+github-actions[bot]@users.noreply.github.com",
+          }
+          update = {
+              "branch": "main",
+              "message": f"Save ECONOTE daily research for {report_date}",
+              "content": payload,
+              "author": actor,
+              "committer": actor,
+          }
+          if previous_blob:
+              update["sha"] = previous_blob
+
+          saved = github("PUT", endpoint, update)
+          verified = github("GET", endpoint + "?ref=main")
+          if not verified or verified["sha"] != saved["content"]["sha"] or base64.b64decode(verified["content"]) != body.encode("utf-8"):
+              raise SystemExit("GitHub readback did not match the submitted report.")
+          print(f"Saved {verified['html_url']}")
+          PY
