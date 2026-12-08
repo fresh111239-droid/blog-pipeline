@@ -23,8 +23,8 @@ def main() -> None:
     if os.environ.get("CLAUDE_CODE_REMOTE"):
         return
     try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, ValueError):
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return
     file_path = (payload.get("tool_input") or {}).get("file_path")
     repo = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")
