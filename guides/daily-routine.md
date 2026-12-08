@@ -18,7 +18,7 @@
 |---|---|
 | 입력 md | 저장소 루트의 `daliymdfile/YYYY-MM-DD.md` 우선. 없으면 Drive 입력 폴더에서 오늘 날짜의 `.md` 파일을 확인 |
 | 규칙 | 저장소의 `CLAUDE.md`, `.claude/agents/*.md`, `guides/*.md` |
-| 산출물 | Drive 입력 폴더 안 `output/[YYYY-MM-DD]/` |
+| 산출물 | Drive output 폴더(ID `1YpiuHp-PqO73fs4PWs0cdwMTqVGoN5Tu`) 안 `[YYYY-MM-DD]/` |
 
 ### 산출물 폴더 구조
 
@@ -73,7 +73,7 @@ output/[YYYY-MM-DD]/
    | 정부·공공기관·중앙은행·통계기관의 공식 발표나 통계가 원문으로 있다 | +3 |
    | 독자 생활에 직접 닿는 주제다 (금리, 물가, 부동산, 환율, 고용, 세금, 연금, 대출) | +2 |
    | 지역·기간·항목별로 비교할 수 있는 수치가 있다 | +2 |
-   | 최근 7일 `output/` 안 `최우선 글감/` 폴더 이름과 같은 주제다 (Drive에서 확인) | −3 |
+   | 최근 7일 Drive output 폴더 안 `최우선 글감/` 폴더 이름과 같은 주제다 | −3 |
    | 단일 기업 홍보·주가 전망만 있는 항목이다 | −3 |
 3. 두 글감은 서로 다른 주제여야 한다. 같은 발표를 다룬 두 항목이면 하나만 쓰고 다음 순위를 고른다.
 
@@ -122,7 +122,7 @@ output/[YYYY-MM-DD]/
 
 ## 7. Drive에 올리기
 
-1. Drive 입력 폴더 안 `output` 폴더를 찾고, 없으면 만든다. 그 안에 `[YYYY-MM-DD]` 폴더, 다시 그 안에 `오늘의 경제뉴스`, `최우선 글감`, 주제별 폴더를 만든다. 같은 이름 폴더가 이미 있으면 새로 만들지 않고 그 폴더를 쓴다.
+1. Drive output 폴더(ID `1YpiuHp-PqO73fs4PWs0cdwMTqVGoN5Tu`, 사용자가 만들어 둔 폴더)를 ID로 바로 쓴다. 이 폴더를 새로 만들거나 이름으로 찾지 않는다. 그 안에 `[YYYY-MM-DD]` 폴더, 다시 그 안에 `오늘의 경제뉴스`, `최우선 글감`, 주제별 폴더를 만든다. 같은 이름 폴더가 이미 있으면 새로 만들지 않고 그 폴더를 쓴다.
 2. 텍스트 파일(.md, .html)은 `textContent`로, `disableConversionToGoogleType: true`로 올린다. Google 문서로 바뀌지 않게 한다.
 3. PNG는 `base64Content`로 올린다. 파일 참조(`sha256:<해시>:<절대경로>`)가 받아들여지면 그것을 쓰고, 거부되면 `base64 -w0`로 만든 값을 넣는다. `contentMimeType`은 `image/png`.
 4. 올리지 않는 것: `src/`의 캡처 스크립트, `node_modules`, 임시 파일. `images/src/*.html`과 카드 `src/*.html`은 검수 근거이므로 올린다.
