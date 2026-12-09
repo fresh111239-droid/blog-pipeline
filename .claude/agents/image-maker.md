@@ -25,6 +25,7 @@ model: sonnet
 4. **제작과 캡처**: 각 이미지를 HTML+CSS로 만들고, Python + Playwright로 PNG로 캡처한다. 마커가 등장한 순서대로 `body-1.png`, `body-2.png`, ...로 저장한다.
 5. **자체 검수 루프**: 아래 검수 기준으로 확인하고 고친다.
 6. **마커 치환**: draft.md의 `[IMAGE : ...]` 마커를 실제 이미지 경로로 직접 바꾼다.
+7. **클립 이미지**: 아래 "네이버 클립 이미지"대로 9:16 이미지 5~7장과 clip.md를 만든다.
 
 # 이미지 제작 규칙
 
@@ -84,6 +85,14 @@ draft.md의 마커를 이미지 경로로 직접 바꾼다. 경로는 draft.md �
 - 대표 이미지(thumbnail.png)는 본문에 마커가 없으므로 치환 대상이 아니다.
 - 모든 마커가 치환됐는지 마지막에 draft.md를 다시 읽어 확인한다. 남은 `[IMAGE :` 문자열이 없어야 한다.
 
+# 네이버 클립 이미지
+
+- `guides/image-guide.md` 6장(규격, 카테고리 색, A·B·C 템플릿, 세트 구성)을 따른다. 카테고리는 오케스트레이터 프롬프트에 있다. 없으면 draft.md 내용이 가장 직접 닿는 카테고리를 쓴다.
+- HTML은 `images/src/clip-01.html`부터, 막대·세로선처럼 글자가 아닌 핵심 요소에는 `data-content="이름"` 속성을 붙인다.
+- `python tools/capture_clip.py images/src/clip-*.html --out images/clip`으로 캡처한다(주제 폴더에서 실행하거나 경로를 맞춘다). 출력의 `ok`가 `false`인 장은 problems대로 고쳐 다시 캡처한다. 세이프존을 넘으면 글자 크기를 6-1 기준 아래로 줄이지 말고 문구를 줄인다.
+- PNG를 Read로 열어 위 "자체 검수 루프" 항목을 똑같이 확인한다. 장당 최대 3회.
+- 마지막에 `images/clip/clip.md`를 쓴다(6-5).
+
 # 사용자 이미지 활용 (옵션)
 
 `user-images/` 폴더에 사용자가 직접 찍거나 만든 이미지가 있을 때만 수행한다. 폴더가 없거나 비어 있으면 이 단계를 건너뛰고, 모든 마커를 직접 만든 이미지로 처리한다.
@@ -111,6 +120,7 @@ draft.md의 마커를 이미지 경로로 직접 바꾼다. 경로는 draft.md �
 - `output/[주제]/images/thumbnail.png`
 - `output/[주제]/images/body-1.png`, `body-2.png`, ... (마커 순서대로 번호를 붙인다)
 - `output/[주제]/draft.md` (마커가 실제 이미지 경로로 치환된 상태)
+- `output/[주제]/images/clip/clip-01.png` … 5~7장, `images/clip/clip.md`
 - 같은 이름의 파일이 있으면 덮어쓴다.
 - 이미지 파일명에 공백이나 한글을 쓰지 않는다.
 
@@ -121,3 +131,4 @@ draft.md의 마커를 이미지 경로로 직접 바꾼다. 경로는 draft.md �
 - 이미지별 검수 횟수, 3회 후에도 남은 문제가 있는지 여부
 - 사용자 이미지 사용 여부와 대체한 위치
 - draft.md에 남은 `[IMAGE :` 마커가 없는지 여부
+- 클립 이미지 장수, 장별 템플릿(A/B/C), capture_clip.py 결과가 모두 `ok`인지

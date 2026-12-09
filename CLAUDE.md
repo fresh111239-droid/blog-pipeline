@@ -18,7 +18,7 @@
 | 1 | researcher | research.md | 관문 R |
 | 2 | writer | draft.md | (3단계에서 함께 확인) |
 | 3 | fact-checker (글 모드) | draft.md 수정, factcheck.md | 관문 F |
-| 4 | image-maker | images/, draft.md 마커 치환 | 관문 I |
+| 4 | image-maker | images/(클립용 images/clip/ 포함), draft.md 마커 치환 | 관문 I |
 | 5 | assembler | final.md, final.html, naver.html | 관문 A |
 
 ### 관문 R — research.md
@@ -39,6 +39,7 @@
 ### 관문 I — 이미지
 - image-maker 완료 뒤 **fact-checker를 이미지 모드로 실행**해 `images/src/*.html`의 텍스트를 research.md 검증 표시와 대조한다
 - 오케스트레이터가 PNG를 직접 열어 글자 잘림, 빈 여백, 단일 출처 수치가 없는지 본다
+- 클립: `images/clip/`에 PNG 5~7장과 clip.md가 있고, `python tools/capture_clip.py images/src/clip-*.html --out images/clip`이 모두 `ok`인가(세이프존·폰트·크기). `guides/image-guide.md` 6장
 - 걸리면: 위반 내용을 적어 image-maker를 다시 실행한다 (해당 이미지만, 최대 2회)
 
 ### 관문 A — 최종 파일

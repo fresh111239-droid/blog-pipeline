@@ -28,7 +28,7 @@ output/[YYYY-MM-DD]/
 │   ├─ card-news.md        (게시용 본문: 카드별 설명, 출처, 해시태그)
 │   └─ src/                (카드 HTML, 캡처 스크립트)
 ├─ 최우선 글감/
-│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/, final.md, final.html, naver.html)
+│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/(클립용 images/clip/ 포함), final.md, final.html, naver.html)
 │   └─ [주제2]/
 └─ 보고.md
 ```
@@ -149,6 +149,7 @@ output/[YYYY-MM-DD]/
 
 - 입력 파일 이름
 - 카드뉴스를 제작한 경우 카드 수, 각 카드 제목, 원문과 달라 고친 값, 확인되지 않아 뺀 내용
+- 글마다 클립 이미지 장수
 - 최우선 글감: 확인해 고른 최대 2개와 고른 이유(3-1의 표시 또는 점수), 각 글의 관문별 리사이클 횟수와 이유, 규칙에 따라 뺀 내용
 - 폰트 대체, 업로드 실패처럼 규칙대로 처리하지 못한 것
 
