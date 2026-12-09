@@ -33,6 +33,7 @@
 - factcheck.md의 판정이 **PASS**인가
 - factcheck.md에 "사람이 확인할 것" 같은 미결 항목이 없는가
 - draft.md에서 직접 확인: 해시태그 3~5개, 상대 날짜 없음, 제목 25자 이내, `[IMAGE : ...]` 개수
+- `python tools/post_stats.py draft.md`가 `ok: true`인가 (본문 공백 제외 1,500~2,200자, 소제목 3~4개, 굵게 8개 이하·각 30자 이내. `guides/style-guide.md` 7-4). 걸리면 출력된 문제를 적어 writer를 다시 실행한다(구조 문제로 본다)
 - 걸리면: fact-checker가 FAIL을 낸 이유가 글 구조 문제(빼고 나니 문맥이 끊김, 섹션이 비었음 등)면 factcheck.md를 근거로 writer를 다시 실행하고 fact-checker를 다시 돌린다. 사실 문제면 fact-checker를 다시 실행한다. 최대 2회.
 
 ### 관문 I — 이미지
