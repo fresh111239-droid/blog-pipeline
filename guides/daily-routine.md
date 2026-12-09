@@ -30,6 +30,7 @@ output/[YYYY-MM-DD]/
 ├─ 최우선 글감/
 │   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/, final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html)
 │   └─ [주제2]/
+├─ 요청 글감/              (사용자가 그날 따로 요청한 주제. 이 루틴은 만들지 않고 건드리지 않는다. CLAUDE.md 참고)
 └─ 보고.md
 ```
 
