@@ -45,3 +45,9 @@ def test_too_many_or_long_bolds_fail():
 def test_too_many_sections_fail():
     result = stats(make_post(1800, sections=6))
     assert any("소제목" in p for p in result["problems"])
+
+
+def test_short_body_is_note_not_failure():
+    result = stats(make_post(900))
+    assert result["ok"]
+    assert result["notes"]
