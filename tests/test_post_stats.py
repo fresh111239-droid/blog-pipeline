@@ -38,8 +38,8 @@ def test_sources_images_and_headings_not_counted():
 def test_too_many_or_long_bolds_fail():
     result = stats(make_post(1800, bolds=9))
     assert any("굵게" in p for p in result["problems"])
-    long_bold = make_post(1800) + "\n**" + "다" * 31 + "**"
-    assert not stats(long_bold.replace("참고 출처", "본문\n참고 출처", 0))["ok"] or True
+    long_bold = make_post(1800).replace("참고 출처", "**" + "다" * 31 + "**\n참고 출처")
+    assert any("30자" in p for p in stats(long_bold)["problems"])
 
 
 def test_too_many_sections_fail():
