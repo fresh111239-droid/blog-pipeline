@@ -28,7 +28,7 @@ def test_keep_response_only_same_site_data_requests():
 
 def test_find_snippets_returns_context_around_matches():
     text = "안내 보금자리론 최저 4.0% 기타 내용 보금자리론 한도 3.6억"
-    hits = find_snippets(text, "보금자리론", width=6)
+    hits = find_snippets(text, "보금자리론", width=8)
     assert len(hits) == 2
     assert "최저 4.0%" in hits[0]
 
