@@ -28,14 +28,14 @@ output/[YYYY-MM-DD]/
 │   ├─ card-news.md        (게시용 본문: 카드별 설명, 출처, 해시태그)
 │   └─ src/                (카드 HTML, 캡처 스크립트)
 ├─ 최우선 글감/
-│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/(클립용 images/clip/ 포함), final.md, final.html, naver.html)
+│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/, final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html)
 │   └─ [주제2]/
 └─ 보고.md
 ```
 
 - `[주제]` 폴더 이름은 `[카테고리] 글감의 짧은 한국어 이름`이다(예: `[부동산] 의왕월암 행복주택 청약`). `/ \ : * ? " < > |` 문자는 빼고 30자 이내로 쓴다. 카테고리 표기는 `/`를 빼서 `대출·정책`으로 쓴다.
 - 블로그 카테고리는 **국내주식, 해외주식, 암호화폐, 부동산, 대출 / 정책** 다섯 개다. moneyindex 입력은 글감의 "카테고리 및 우선순위"에 적힌 값을 쓴다. ECONOTE 입력처럼 카테고리가 없거나 다섯 개에 없는 값이면 글감 내용이 가장 직접 닿는 카테고리를 고르고, 어디에도 닿지 않으면 그 글감을 건너뛰고 다음 후보를 쓴다.
-- 오케스트레이터는 researcher·writer 프롬프트에 카테고리를 함께 넣는다. 보고.md에도 글마다 카테고리를 적는다.
+- 오케스트레이터는 researcher·writer·image-maker·assembler 프롬프트에 카테고리를 함께 넣는다(이미지 색, 업로드 파일의 카테고리 칸). 보고.md에도 글마다 카테고리를 적는다.
 - 에이전트 규칙에 나오는 `output/[주제]/`는 이 루틴에서 `output/[YYYY-MM-DD]/최우선 글감/[주제]/`로 읽는다.
 
 ## 1. 규칙 읽기
@@ -133,15 +133,16 @@ output/[YYYY-MM-DD]/
 2. 폰트는 Pretendard CDN을 먼저 쓴다. 캡처 전에 Pretendard 로딩 확인(`image-guide.md` 5장)이 `false`면 다음 순서로 바꾼다.
    - `npm install pretendard`로 받은 `node_modules/pretendard/dist/web/static/woff2/` 파일을 HTML에서 `@font-face`로 직접 연결한다.
    - 그것도 안 되면 `apt-get install -y fonts-noto-cjk`로 Noto Sans CJK KR을 설치해 쓰고, 보고.md에 "Pretendard 대신 Noto Sans CJK KR 사용"을 적는다.
-3. 최종 HTML(final.html)의 웹폰트는 독자 브라우저에서 불러오므로 클라우드에서 열리지 않아도 그대로 둔다.
+3. 업로드 파일은 웹폰트를 쓰지 않는다(에디터 기본 글꼴과 스킨을 따른다).
 
 ## 7. Drive에 올리기
 
 1. Drive output 폴더(ID `1YpiuHp-PqO73fs4PWs0cdwMTqVGoN5Tu`, 사용자가 만들어 둔 폴더)를 ID로 바로 쓴다. 이 폴더를 새로 만들거나 이름으로 찾지 않는다. 그 안에 `[YYYY-MM-DD]` 폴더를 만들고 생성된 산출물에 해당하는 `최우선 글감`, 주제별 폴더, 해당하는 경우에만 `오늘의 경제뉴스` 폴더를 만든다. 같은 이름 폴더가 이미 있으면 새로 만들지 않고 그 폴더를 쓴다.
 2. 텍스트 파일(.md, .html)은 `textContent`로, `disableConversionToGoogleType: true`로 올린다. Google 문서로 바뀌지 않게 한다.
 3. PNG는 `base64Content`로 올린다. 파일 참조(`sha256:<해시>:<절대경로>`)가 받아들여지면 그것을 쓰고, 거부되면 `base64 -w0`로 만든 값을 넣는다. `contentMimeType`은 `image/png`. PNG에도 반드시 `disableConversionToGoogleType: true`를 넣는다(빠지면 Google 문서로 바뀐다). 올린 뒤 응답의 `mimeType`이 `image/png`이고 `fileSize`가 로컬과 같은지 확인한다.
-4. 올리지 않는 것: `src/`의 캡처 스크립트, `node_modules`, 임시 파일. `images/src/*.html`과 카드 `src/*.html`은 검수 근거이므로 올린다.
-5. 업로드가 실패하면 같은 파일을 1번 더 시도하고, 그래도 실패하면 보고.md의 "업로드 실패" 목록에 적는다.
+4. 두 업로드 파일(`네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`)은 이미지가 들어 있어 1MB 안팎이다. PNG처럼 `base64Content`에 파일 참조를 넣고 `contentMimeType`은 `text/html`, `disableConversionToGoogleType: true`로 올린다. 올린 뒤 `fileSize`가 로컬과 같은지 확인한다.
+5. 올리지 않는 것: `src/`의 캡처 스크립트, `node_modules`, 임시 파일. `images/src/*.html`과 카드 `src/*.html`은 검수 근거이므로 올린다.
+6. 업로드가 실패하면 같은 파일을 1번 더 시도하고, 그래도 실패하면 보고.md의 "업로드 실패" 목록에 적는다.
 
 ## 8. 보고.md
 
@@ -149,9 +150,9 @@ output/[YYYY-MM-DD]/
 
 - 입력 파일 이름
 - 카드뉴스를 제작한 경우 카드 수, 각 카드 제목, 원문과 달라 고친 값, 확인되지 않아 뺀 내용
-- 글마다 클립 이미지 장수
 - 최우선 글감: 확인해 고른 최대 2개와 고른 이유(3-1의 표시 또는 점수), 각 글의 관문별 리사이클 횟수와 이유, 규칙에 따라 뺀 내용
 - 폰트 대체, 업로드 실패처럼 규칙대로 처리하지 못한 것
+- 사용법 한 줄: "주제 폴더의 업로드 파일을 내려받아 크롬으로 열고, 버튼으로 복사해 에디터 본문에 붙여넣는다. 네이버에 먼저, 티스토리에 나중에 올린다." (Drive 미리보기는 HTML을 코드로 보여 주므로 내려받아 연다)
 
 "사람이 확인할 것" 같은 미결 항목은 쓰지 않는다.
 

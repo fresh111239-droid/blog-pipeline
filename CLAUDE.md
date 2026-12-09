@@ -18,8 +18,8 @@
 | 1 | researcher | research.md | 관문 R |
 | 2 | writer | draft.md | (3단계에서 함께 확인) |
 | 3 | fact-checker (글 모드) | draft.md 수정, factcheck.md | 관문 F |
-| 4 | image-maker | images/(클립용 images/clip/ 포함), draft.md 마커 치환 | 관문 I |
-| 5 | assembler | final.md, final.html, naver.html | 관문 A |
+| 4 | image-maker | images/, draft.md 마커 치환 | 관문 I |
+| 5 | assembler | final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html | 관문 A |
 
 ### 관문 R — research.md
 - 원문을 연 소스 8개 이상, 성격 3종류 이상, 한 기관·도메인이 절반 이하인가
@@ -39,12 +39,14 @@
 ### 관문 I — 이미지
 - image-maker 완료 뒤 **fact-checker를 이미지 모드로 실행**해 `images/src/*.html`의 텍스트를 research.md 검증 표시와 대조한다
 - 오케스트레이터가 PNG를 직접 열어 글자 잘림, 빈 여백, 단일 출처 수치가 없는지 본다
-- 클립: `images/clip/`에 PNG 5~7장과 clip.md가 있고, `python tools/capture_clip.py images/src/clip-*.html --out images/clip`이 모두 `ok`인가(세이프존·폰트·크기). `guides/image-guide.md` 6장
+- `python tools/check_images.py images/src/*.html --out images`가 모두 `ok`인가(대표 1080×1080, 본문 1080×1350, 72px 여백, 28px 이상 글자, 폰트). 본문 이미지마다 카테고리 태그와 출처 줄이 있는가(`guides/image-guide.md` 6장, 숏폼 재료 기준)
 - 걸리면: 위반 내용을 적어 image-maker를 다시 실행한다 (해당 이미지만, 최대 2회)
 
 ### 관문 A — 최종 파일
 - final.md가 draft.md와 같은가, `[IMAGE :` 마커가 남지 않았는가, 이미지 파일이 모두 있는가
-- naver.html에 `<style>`, `class=`, `<h1>`~`<h6>`이 없는가
+- `python tools/build_upload.py "output/[주제]" --category [카테고리]` 출력이 `ok: true`이고 두 업로드 파일이 모두 있는가
+- 두 파일의 `<img` 수가 final.md 이미지 수 + 1(대표)이고 모두 `data:image/png;base64`인가, `**`·`[IMAGE :`가 남지 않았는가
+- 네이버 파일 본문에 `class=`, `<h1>`~`<h6>`이 없는가. 티스토리 파일 본문에 `<h1>`과 해시태그 줄이 없는가(`guides/tistory-seo-guide.md` 7장)
 - 걸리면: assembler를 다시 실행한다 (최대 2회)
 
 ## 리사이클 한도를 넘었을 때
@@ -54,6 +56,6 @@
 ## 최종 보고
 
 모든 관문을 통과하면 사용자에게 아래만 보고한다.
-- 산출물 경로 (final.html, naver.html, final.md)
+- 산출물 경로 (네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html, final.md)
 - 각 관문에서 리사이클한 횟수와 이유
 - 규칙에 따라 글에서 뺀 내용이 있으면 그 목록

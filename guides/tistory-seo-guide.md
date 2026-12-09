@@ -83,6 +83,8 @@
 - Google 검색 센터, SEO 기본 가이드 (SEO Starter Guide): https://developers.google.com/search/docs/fundamentals/seo-starter-guide
 - Google 검색 센터, 개발자를 위한 SEO 가이드: https://developers.google.com/search/docs/fundamentals/get-started-developers
 - Google 검색 센터 블로그, SEO 기본 가이드 개편(2024-02): https://developers.google.com/search/blog/2024/02/ssg-gets-a-makeover
+- Google 검색 센터, URL 표준화(canonicalization): https://developers.google.com/search/docs/crawling-indexing/canonicalization
+- Google 검색 센터 블로그, 중복 콘텐츠 불이익 오해 풀기(2008): https://developers.google.com/search/blog/2008/09/demystifying-duplicate-content-penalty
 - Google Search Console 도움말, 사이트 소유권 확인: https://support.google.com/webmasters/answer/9008080?hl=ko
 - 티스토리 서치 콘솔 등록 사례(관행): https://bluesharehub.com/구글-서치-콘솔-등록-및-사이트맵-제출-티스토리-블로/
 - 티스토리 구글 SEO 실전 가이드(관행): https://javapark.kr/entry/티스토리-블로그-구글-SEO-최적화-—-검색-노출을-위한-실전-가이드
