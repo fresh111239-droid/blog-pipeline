@@ -1,4 +1,4 @@
-name: Save ECONOTE daily Markdown
+name: Save moneyindex Markdown
 
 on:
   workflow_dispatch:
@@ -57,8 +57,18 @@ jobs:
           except (ValueError, binascii.Error, UnicodeError):
               raise SystemExit("Invalid report date or UTF-8 Markdown payload.")
 
-          if not body.splitlines() or body.splitlines()[0] != f"# {report_date} | ECONOTE 취재 데이터":
-              raise SystemExit("The report heading does not match the date.")
+          lines = body.splitlines()
+          moneyindex_heading = f"# {report_date} | moneyindex 취재 데이터"
+          legacy_heading = f"# {report_date} | ECONOTE 취재 데이터"
+          if not lines or lines[0] not in (moneyindex_heading, legacy_heading):
+              raise SystemExit("The report heading does not match the date or a supported format.")
+
+          if lines[0] == moneyindex_heading:
+              required_sections = ("최우선 글감", "국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책")
+              sections = [line[3:].strip() for line in lines[1:] if line.startswith("## ")]
+              if tuple(sections[:len(required_sections)]) != required_sections:
+                  raise SystemExit("The moneyindex report sections are missing or out of order.")
+
           if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|[?&](?:authkey|access_token)=", body, re.I):
               raise SystemExit("The report appears to contain contact or credential data.")
           if previous_blob and not re.fullmatch(r"[a-f0-9]{40}", previous_blob):
@@ -98,7 +108,7 @@ jobs:
           }
           update = {
               "branch": "main",
-              "message": f"Save ECONOTE daily research for {report_date}",
+              "message": f"Save moneyindex research for {report_date}",
               "content": payload,
               "author": actor,
               "committer": actor,
