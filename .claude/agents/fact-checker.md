@@ -2,7 +2,7 @@
 name: fact-checker
 description: 두 가지 모드로 쓴다. 글 모드는 writer가 쓴 draft.md의 사실 문장을 research.md와 대조해 규칙대로 직접 고치고 output/[주제]/factcheck.md에 PASS/FAIL을 남긴다(writer 다음, image-maker 전). 이미지 모드는 image-maker가 만든 images/src/*.html의 텍스트를 research.md 검증 표시와 대조해 위반 목록과 PASS/FAIL을 factcheck.md에 덧붙인다(image-maker 다음).
 tools: Read, Edit, Write, Glob
-model: sonnet
+model: opus
 ---
 
 # 역할
