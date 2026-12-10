@@ -6,7 +6,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from post_stats import stats  # noqa: E402
 
 
-def make_post(body_chars: int, bolds: int = 0, sections: int = 3) -> str:
+LINKED_SOURCE = "- [기관, 자료명 (2026년 12월 9일)](https://example.go.kr/a)"
+
+
+def make_post(body_chars: int, bolds: int = 0, sections: int = 3,
+              source: str = LINKED_SOURCE) -> str:
     parts = ["# 제목", ""]
     per_section = body_chars // sections
     for i in range(sections):
@@ -14,7 +18,7 @@ def make_post(body_chars: int, bolds: int = 0, sections: int = 3) -> str:
         parts.append("가" * per_section)
     for _ in range(bolds):
         parts.append("**12.3%**")
-    parts += ["![이미지](./images/body-1.png)", "", "참고 출처", "- " + "나" * 500]
+    parts += ["![이미지](./images/body-1.png)", "", "참고 출처", source + "나" * 500]
     return "\n".join(parts)
 
 
@@ -47,7 +51,18 @@ def test_too_many_sections_fail():
     assert any("소제목" in p for p in result["problems"])
 
 
-def test_short_body_is_note_not_failure():
-    result = stats(make_post(900))
-    assert result["ok"]
-    assert result["notes"]
+def test_short_body_fails():
+    result = stats(make_post(1200))
+    assert not result["ok"]
+    assert any("1500" in p for p in result["problems"])
+
+
+def test_source_without_link_fails():
+    result = stats(make_post(1800, source="- 기관, 자료명 (2026년 12월 9일)"))
+    assert not result["ok"]
+    assert any("링크" in p for p in result["problems"])
+
+
+def test_missing_sources_section_fails():
+    text = make_post(1800).split("참고 출처")[0]
+    assert any("참고 출처" in p for p in stats(text)["problems"])

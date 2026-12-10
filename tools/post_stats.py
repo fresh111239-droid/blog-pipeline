@@ -1,10 +1,12 @@
-"""Measure a draft against style-guide 7-4: body length and bold usage.
+"""Measure a draft against style-guide 7-4 and 9-3.
 
 Usage: python tools/post_stats.py output/.../draft.md
 Body = lines after the title up to the "참고 출처" line, image lines removed.
+Checks body length (BODY_MIN..BODY_MAX), bold usage, section count, and
+that every "참고 출처" item carries a markdown link to the original.
 Prints one JSON object and exits 1 when a limit is broken, so the
-orchestrator can use it at gate F. A body under BODY_MIN is only a note:
-the style guide forbids padding to reach a length.
+orchestrator can use it at gate F. A short body is fixed by adding
+research.md content, never by padding (style-guide 7-4).
 """
 import json
 import re
@@ -19,6 +21,8 @@ SECTIONS_MIN = 3
 SECTIONS_MAX = 4
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
+SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
+LINK_RE = re.compile(r"\[[^\]]+\]\(https?://[^)\s]+\)")
 IMAGE_RE = re.compile(r"^\s*(?:!\[.*?\]\(.*?\)|\[IMAGE\s*:.*\])\s*$")
 SECTION_RE = re.compile(r"^(?:#{2,3}\s|▍)")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
@@ -36,6 +40,25 @@ def body_lines(text: str) -> list[str]:
     return body
 
 
+def source_items(text: str) -> list[str] | None:
+    """Return the list items under "참고 출처", or None if the section is missing."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if SOURCES_RE.match(line)), None)
+    if start is None:
+        return None
+    return [line for line in lines[start + 1:] if SOURCE_ITEM_RE.match(line)]
+
+
+def source_problems(text: str) -> list[str]:
+    items = source_items(text)
+    if items is None or not items:
+        return ["참고 출처 목록이 없다"]
+    unlinked = [line for line in items if not LINK_RE.search(line)]
+    if unlinked:
+        return [f"원문 링크 없는 참고 출처 {len(unlinked)}개 ([자료명](https://...) 형식)"]
+    return []
+
+
 def stats(text: str) -> dict:
     body = body_lines(text)
     plain = [line for line in body if not SECTION_RE.match(line)]
@@ -47,7 +70,7 @@ def stats(text: str) -> dict:
     if chars > BODY_MAX:
         problems.append(f"본문 {chars}자 (기준 {BODY_MAX}자 이하)")
     elif chars < BODY_MIN:
-        notes.append(f"본문 {chars}자로 권장({BODY_MIN}자)보다 짧다. 채우려고 늘리지 않는다")
+        problems.append(f"본문 {chars}자 (기준 {BODY_MIN}자 이상, research.md 내용으로 보충)")
     if len(bolds) > BOLD_MAX:
         problems.append(f"굵게 {len(bolds)}개 (기준 {BOLD_MAX}개 이하)")
     long_bolds = [b for b in bolds if len(b) > BOLD_SPAN_MAX]
@@ -55,6 +78,7 @@ def stats(text: str) -> dict:
         problems.append(f"30자 넘는 굵게 {len(long_bolds)}개")
     if not SECTIONS_MIN <= sections <= SECTIONS_MAX:
         problems.append(f"소제목 {sections}개 (기준 {SECTIONS_MIN}~{SECTIONS_MAX}개)")
+    problems += source_problems(text)
     return {"body_chars": chars, "bold_count": len(bolds), "sections": sections,
             "ok": not problems, "problems": problems, "notes": notes}
 
