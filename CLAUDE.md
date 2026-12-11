@@ -61,7 +61,7 @@
 ### 관문 A — 최종 파일
 - final.md가 draft.md와 같은가, `[IMAGE :` 마커가 남지 않았는가, 이미지 파일이 모두 있는가
 - `python tools/build_upload.py "output/[주제]" --category [카테고리]` 출력이 `ok: true`이고 두 업로드 파일이 모두 있는가
-- 두 파일의 `<img` 수가 final.md 이미지 수 + 1(대표)이고 모두 `data:image/png;base64`인가, `**`·`[IMAGE :`가 남지 않았는가
+- `<img` 수가 **네이버 파일은 final.md 이미지 수와 같고**(대표 이미지는 네이버 본문 5MB 제한 때문에 넣지 않는다. 사용자가 수기로 넣는다) **티스토리 파일은 final.md 이미지 수 + 1(대표)** 이며 모두 `data:image/png;base64`인가, `**`·`[IMAGE :`가 남지 않았는가. `build_upload` 출력의 `naver_body_bytes`가 4,800,000 이하인가
 - 네이버 파일 본문에 `class=`, `<h1>`~`<h6>`이 없는가. 티스토리 파일 본문에 `<h1>`과 해시태그 줄이 없는가(`guides/tistory-seo-guide.md` 7장)
 - 걸리면: assembler를 다시 실행한다 (최대 2회)
 
