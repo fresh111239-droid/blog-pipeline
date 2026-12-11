@@ -48,7 +48,7 @@ draft.md를 최종 파일로 조립한다. 글의 내용은 바꾸지 않는다.
 
 - final.md가 draft.md와 같은가
 - 두 업로드 파일이 모두 있는가, build_upload.py 출력이 `ok: true`인가
-- 각 파일의 `<img` 개수가 final.md의 이미지 수 + 1(대표 이미지)과 같고, 모두 `data:image/png;base64`인가
+- `<img` 개수가 네이버 파일은 final.md의 이미지 수와 같고(대표 이미지 없음), 티스토리 파일은 final.md의 이미지 수 + 1(대표 이미지)이며, 모두 `data:image/png;base64`인가. `build_upload` 출력의 `naver_body_bytes`가 4,800,000 이하인가
 - 두 파일 어디에도 `**`, `[IMAGE :`가 남지 않았는가
 - 네이버 파일 본문(`<div id="body">` 안)에 `class=`, `<h1>`~`<h6>`가 없는가
 - 티스토리 파일 본문에 `<h1>`이 없고, 해시태그 줄이 없는가
