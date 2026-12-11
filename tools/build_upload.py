@@ -20,7 +20,7 @@ from typing import NamedTuple
 
 NAVER_FILE = "네이버 전용 업로드 파일.html"
 TISTORY_FILE = "티스토리 전용 업로드 파일.html"
-CATEGORIES = ("국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책")
+CATEGORIES = ("국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책", "자동차", "게임")
 
 FONT = "'나눔고딕','NanumGothic','Nanum Gothic','Malgun Gothic',sans-serif"
 TEXT = "#333333"
