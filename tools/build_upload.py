@@ -360,7 +360,8 @@ def build(folder: Path, category: str) -> dict:
 
     n_bold = len(re.findall(r"\*\*(.+?)\*\*", md))
     return {"ok": not problems, "problems": problems, "title": title, "category": category,
-            "images": len(images) + (1 if thumb else 0), "bold": n_bold, "tags": words,
+            "images": len(images) + (1 if thumb else 0), "naver_body_bytes": naver_bytes,
+            "bold": n_bold, "tags": words,
             "files": [str(folder / NAVER_FILE), str(folder / TISTORY_FILE)]}
 
 
