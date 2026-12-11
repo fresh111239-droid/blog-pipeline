@@ -67,11 +67,13 @@ def test_build_writes_both_files(tmp_path):
     assert report["ok"], report["problems"]
     naver = (folder / NAVER_FILE).read_text(encoding="utf-8")
     tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8")
-    for page in (naver, tistory):
+    for page, expected_imgs in ((naver, 1), (tistory, 2)):
         body = page.split('<div id="body">', 1)[1]
-        assert len(re.findall(r'<img src="data:image/png;base64,', body)) == 2
+        # 네이버는 대표 이미지를 넣지 않는다(본문 5MB 제한). 티스토리는 대표 + 본문.
+        assert len(re.findall(r'<img src="data:image/png;base64,', body)) == expected_imgs
         assert "**" not in page and "[IMAGE :" not in page
         assert "<h1" not in body
+    assert report["naver_body_bytes"] > 0
     naver_body = naver.split('<div id="body">', 1)[1].split("</div></div>")[0]
     assert "class=" not in naver_body and not re.search(r"<h[1-6]", naver_body)
     assert "<b>-0.01%</b>" in naver_body and "#서울아파트" in naver_body
