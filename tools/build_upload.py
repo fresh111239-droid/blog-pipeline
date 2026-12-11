@@ -170,10 +170,10 @@ def _table(rows: tuple, bold_tag: str) -> str:
     return "".join(out)
 
 
-def naver_body(blocks: list[Block], folder: Path, thumb: str | None) -> str:
+def naver_body(blocks: list[Block], folder: Path) -> str:
+    """Naver body. The representative image is NOT embedded: the editor caps the body
+    at about 5MB and the thumbnail alone can exceed it, so the user inserts it by hand."""
     out: list[str] = []
-    if thumb:
-        out += [f'<p style="margin:0;text-align:center"><img src="{data_uri(folder, thumb)}" alt="대표 이미지" style="max-width:100%"></p>', BLANK]
     summary_run: list[str] = []
 
     def flush_summary():
