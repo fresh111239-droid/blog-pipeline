@@ -127,6 +127,7 @@ output/[YYYY-MM-DD]/
 - 두 글감은 서로 의존하지 않으므로 서브에이전트를 동시에 돌려도 된다.
 - 관문 확인, 리사이클 한도, 한도 초과 시 삭제 원칙은 `CLAUDE.md` 그대로다.
 - 사용자 이미지(`user-images/`)는 없다.
+- 외부 이미지는 `CLAUDE.md`의 "외부 이미지 확보"와 `guides/image-guide.md` 7장 조건(공공누리 제1유형·public domain, 오케스트레이터가 근거 확보)을 채울 때만 더한다. 못 채우면 직접 만든 이미지로 처리한다. 쓴 경우 `images/ext/`와 `ext-sources.md`도 Drive에 올리고 보고.md에 적는다.
 
 ## 6. 이미지 캡처 환경 (클라우드)
 
