@@ -66,3 +66,14 @@ def test_source_without_link_fails():
 def test_missing_sources_section_fails():
     text = make_post(1800).split("참고 출처")[0]
     assert any("참고 출처" in p for p in stats(text)["problems"])
+
+
+def test_highlight_markers_not_counted_and_limits():
+    base = make_post(1800)
+    marked = base.replace("가" * 600, "가" * 570 + "==" + "나" * 30 + "==", 1)
+    assert stats(marked)["body_chars"] == stats(base)["body_chars"]
+    assert stats(marked)["highlight_count"] == 1
+    too_many = base.replace("참고 출처", "\n".join(f"=={'다' * 20}==" for _ in range(5)) + "\n참고 출처", 1)
+    assert any("형광펜" in p for p in stats(too_many)["problems"])
+    too_long = base.replace("참고 출처", "==" + "라" * 61 + "==\n참고 출처", 1)
+    assert any("형광펜" in p for p in stats(too_long)["problems"])

@@ -2,7 +2,7 @@
 
 Usage: python tools/post_stats.py output/.../draft.md
 Body = lines after the title up to the "참고 출처" line, image lines removed.
-Checks body length (BODY_MIN..BODY_MAX), bold usage, section count, and
+Checks body length (BODY_MIN..BODY_MAX), bold and ==highlight== usage, section count, and
 that every "참고 출처" item carries a markdown link to the original.
 Prints one JSON object and exits 1 when a limit is broken, so the
 orchestrator can use it at gate F. A short body is fixed by adding
@@ -17,6 +17,8 @@ BODY_MIN = 1500
 BODY_MAX = 2200
 BOLD_MAX = 8
 BOLD_SPAN_MAX = 30
+HL_MAX = 4
+HL_SPAN_MAX = 60
 SECTIONS_MIN = 3
 SECTIONS_MAX = 4
 
@@ -26,6 +28,7 @@ LINK_RE = re.compile(r"\[[^\]]+\]\(https?://[^)\s]+\)")
 IMAGE_RE = re.compile(r"^\s*(?:!\[.*?\]\(.*?\)|\[IMAGE\s*:.*\])\s*$")
 SECTION_RE = re.compile(r"^(?:#{2,3}\s|▍)")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+HL_RE = re.compile(r"==(.+?)==")
 
 
 def body_lines(text: str) -> list[str]:
@@ -63,7 +66,8 @@ def stats(text: str) -> dict:
     body = body_lines(text)
     plain = [line for line in body if not SECTION_RE.match(line)]
     bolds = [m for line in plain for m in BOLD_RE.findall(line)]
-    chars = len(re.sub(r"\s", "", BOLD_RE.sub(r"\1", "\n".join(body))))
+    highlights = [m for line in plain for m in HL_RE.findall(line)]
+    chars = len(re.sub(r"\s", "", HL_RE.sub(r"\1", BOLD_RE.sub(r"\1", "\n".join(body)))))
     sections = sum(1 for line in body if SECTION_RE.match(line))
     problems = []
     notes = []
@@ -76,10 +80,15 @@ def stats(text: str) -> dict:
     long_bolds = [b for b in bolds if len(b) > BOLD_SPAN_MAX]
     if long_bolds:
         problems.append(f"30자 넘는 굵게 {len(long_bolds)}개")
+    if len(highlights) > HL_MAX:
+        problems.append(f"형광펜 {len(highlights)}개 (기준 {HL_MAX}개 이하)")
+    long_hl = [h for h in highlights if len(h) > HL_SPAN_MAX]
+    if long_hl:
+        problems.append(f"형광펜 {HL_SPAN_MAX}자 넘는 문장 {len(long_hl)}개")
     if not SECTIONS_MIN <= sections <= SECTIONS_MAX:
         problems.append(f"소제목 {sections}개 (기준 {SECTIONS_MIN}~{SECTIONS_MAX}개)")
     problems += source_problems(text)
-    return {"body_chars": chars, "bold_count": len(bolds), "sections": sections,
+    return {"body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
             "ok": not problems, "problems": problems, "notes": notes}
 
 

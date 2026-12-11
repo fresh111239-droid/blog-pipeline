@@ -25,6 +25,11 @@ MD = """# 서울 아파트 -0.01%
 
 (출처: 한국부동산원)
 
+==서울은 한 주 만에 하락으로 돌아섰다.==
+
+1. **서울**: -0.01%였다.
+2. **경기**: 0.02% 올랐다.
+
 ![지역별 표](./images/body-1.png)
 *캡션 문장*
 
@@ -50,7 +55,7 @@ def make_post(tmp_path: Path) -> Path:
 
 def test_parse_kinds():
     kinds = [b.kind for b in parse(MD)]
-    assert kinds == ["title", "p", "summary", "summary", "h2", "table", "p", "image",
+    assert kinds == ["title", "p", "summary", "summary", "h2", "table", "p", "hl", "olist", "image",
                      "warn", "note", "sources_head", "sources", "hashtags"]
     image = next(b for b in parse(MD) if b.kind == "image")
     assert image.caption == "캡션 문장"
@@ -69,9 +74,9 @@ def test_build_writes_both_files(tmp_path):
         assert "<h1" not in body
     naver_body = naver.split('<div id="body">', 1)[1].split("</div></div>")[0]
     assert "class=" not in naver_body and not re.search(r"<h[1-6]", naver_body)
-    assert '<b><span style="background-color:#FFF2A8">-0.01%</span></b>' in naver_body and "#서울아파트" in naver_body
+    assert "<b>-0.01%</b>" in naver_body and "#서울아파트" in naver_body
     tistory_body = tistory.split('<div id="body">', 1)[1]
-    assert "<h2>1. 지역별 변동률</h2>" in tistory_body and '<strong><mark style="background-color:#FFF2A8;color:inherit">-0.01%</mark></strong>' in tistory_body
+    assert "<h2>1. 지역별 변동률</h2>" in tistory_body and "<strong>-0.01%</strong>" in tistory_body
     assert "#서울아파트" not in tistory_body
     assert "서울아파트, 한국부동산원, 아파트전세" in tistory
 
@@ -82,3 +87,16 @@ def test_missing_image_fails(tmp_path):
     report = build(folder, "부동산")
     assert not report["ok"]
     assert any("body-1.png" in p for p in report["problems"])
+
+
+def test_highlight_and_numbered_list_render(tmp_path):
+    folder = make_post(tmp_path)
+    assert build(folder, "부동산")["ok"]
+    naver = (folder / NAVER_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
+    tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
+    assert "==" not in naver and "==" not in tistory
+    assert '<span style="background-color:#E4F7BE">서울은 한 주 만에 하락으로 돌아섰다.</span>' in naver
+    assert "text-align:center" in naver.split("서울은 한 주 만에")[0].rsplit("<p", 1)[1]
+    assert '<mark style="background-color:#E4F7BE;color:inherit">서울은 한 주 만에 하락으로 돌아섰다.</mark>' in tistory
+    assert "① <b>서울</b>: -0.01%였다." in naver and "② <b>경기</b>: 0.02% 올랐다." in naver
+    assert "<ol><li><strong>서울</strong>: -0.01%였다.</li><li><strong>경기</strong>" in tistory

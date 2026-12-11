@@ -86,6 +86,13 @@ def parse(md: str) -> list[Block]:
                 blocks[-1] = Block("sources_head", "참고 출처")
             blocks.append(Block(kind, rows=tuple(items)))
             continue
+        elif OLIST_RE.match(line):
+            items = []
+            while i < len(lines) and OLIST_RE.match(lines[i].rstrip()):
+                items.append(re.sub(r"^\d{1,2}\.\s+", "", lines[i].strip()))
+                i += 1
+            blocks.append(Block("olist", rows=tuple(items)))
+            continue
         elif HASHTAG_RE.match(line):
             blocks.append(Block("hashtags", line.strip()))
         elif line[0] in SUMMARY_MARKS:
@@ -99,7 +106,8 @@ def parse(md: str) -> list[Block]:
             while i + 1 < len(lines) and lines[i + 1].strip() and not _starts_block(lines[i + 1]):
                 i += 1
                 para.append(lines[i].strip())
-            blocks.append(Block("p", " ".join(para)))
+            text = " ".join(para)
+            blocks.append(Block("hl" if HL_RE.match(text) else "p", text))
         i += 1
     return blocks
 
@@ -107,22 +115,27 @@ def parse(md: str) -> list[Block]:
 def _starts_block(line: str) -> bool:
     s = line.strip()
     return bool(s.startswith(("#", "|", "- ", "* ", "!", "▍", "⚠️", "※")) or s[:1] in SUMMARY_MARKS
+                or OLIST_RE.match(s)
                 or SECTION_RE.match(s) or H3_RE.match(s))
 
 
-HIGHLIGHT = "#FFF2A8"  # 형광펜 노랑. **굵게**로 표시한 핵심 사실에 배경색으로 입힌다.
+HIGHLIGHT = "#E4F7BE"  # 연두 형광펜. `==문장==`으로 표시한 핵심 문장에 배경색으로 입힌다.
+HL_RE = re.compile(r"^==(.+)==$")
+OLIST_RE = re.compile(r"^\d{1,2}\.\s+\S")
+CIRCLED = "①②③④⑤⑥⑦⑧⑨"
 
 
-def _marked(bold_tag: str, inner: str) -> str:
-    """Bold + highlighter. Naver's editor keeps a span background; Tistory gets <mark>."""
+def _highlight(bold_tag: str, inner: str) -> str:
+    """Naver's editor keeps a span background; Tistory gets <mark>."""
     if bold_tag == "b":
-        return f'<b><span style="background-color:{HIGHLIGHT}">{inner}</span></b>'
-    return f'<{bold_tag}><mark style="background-color:{HIGHLIGHT};color:inherit">{inner}</mark></{bold_tag}>'
+        return f'<span style="background-color:{HIGHLIGHT}">{inner}</span>'
+    return f'<mark style="background-color:{HIGHLIGHT};color:inherit">{inner}</mark>'
 
 
 def inline(text: str, bold_tag: str) -> str:
     out = html.escape(text, quote=False)
-    out = re.sub(r"\*\*(.+?)\*\*", lambda m: _marked(bold_tag, m.group(1)), out)
+    out = re.sub(r"\*\*(.+?)\*\*", rf"<{bold_tag}>\1</{bold_tag}>", out)
+    out = re.sub(r"==(.+?)==", lambda m: _highlight(bold_tag, m.group(1)), out)
     return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
 
 
@@ -182,6 +195,11 @@ def naver_body(blocks: list[Block], folder: Path, thumb: str | None) -> str:
         elif b.kind in ("p", "list"):
             texts = [b.text] if b.kind == "p" else [f"· {t}" for t in b.rows]
             out += [_np(inline(t, "b")) for t in texts] + [BLANK]
+        elif b.kind == "hl":
+            out += [BLANK, _np(inline(b.text, "b"), 17, align="center"), BLANK]
+        elif b.kind == "olist":
+            out += [_np(inline(f"{CIRCLED[n] if n < len(CIRCLED) else str(n + 1) + '.'} {t}", "b"))
+                    for n, t in enumerate(b.rows)] + [BLANK]
         elif b.kind == "table":
             out += [_table(b.rows, "b"), BLANK]
         elif b.kind == "image":
@@ -229,8 +247,12 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
             out.append(f"<h3>{inline(b.text, 'strong')}</h3>")
         elif b.kind == "p":
             out.append(f"<p>{inline(b.text, 'strong')}</p>")
+        elif b.kind == "hl":
+            out.append(f'<p style="text-align:center">{inline(b.text, "strong")}</p>')
         elif b.kind == "list":
             out.append("<ul>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ul>")
+        elif b.kind == "olist":
+            out.append("<ol>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ol>")
         elif b.kind == "table":
             out.append(_table(b.rows, "strong"))
         elif b.kind == "image":
