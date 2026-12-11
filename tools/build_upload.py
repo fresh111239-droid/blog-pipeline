@@ -339,11 +339,15 @@ def build(folder: Path, category: str) -> dict:
     if problems and missing:
         return {"ok": False, "problems": problems}
 
-    naver_notes = ("<dt>대표 이미지</dt><dd>본문 맨 위 이미지를 대표로 지정합니다.</dd>"
+    naver_notes = ("<dt>대표 이미지</dt><dd>이 파일 본문에는 <b>들어 있지 않습니다</b>(네이버 본문 5MB 제한). "
+                   "images/thumbnail.png 또는 직접 만든 이미지를 에디터에서 직접 넣고 대표로 지정합니다.</dd>"
                    "<dt>올리는 순서</dt><dd>네이버에 먼저 올리고 티스토리는 나중에 올립니다.</dd>")
+    naver_html = naver_body(blocks, folder)
+    naver_bytes = len(naver_html.encode("utf-8"))
+    if naver_bytes > NAVER_BODY_LIMIT:
+        problems.append(f"네이버 본문이 {naver_bytes:,}바이트로 5MB 제한 근처({NAVER_BODY_LIMIT:,}바이트 초과)다. 본문 이미지를 줄여라")
     naver = render_page("네이버 블로그", title, category, " ".join(f"#{w}" for w in words), naver_notes,
-                        '<button onclick="copyRendered()">본문 복사</button>',
-                        naver_body(blocks, folder, thumb))
+                        '<button onclick="copyRendered()">본문 복사</button>', naver_html)
     tistory_notes = ("<dt>대표 이미지</dt><dd>본문 맨 위 이미지를 대표이미지로 지정합니다.</dd>"
                      "<dt>붙여넣기</dt><dd>HTML 복사 → 에디터 오른쪽 위 모드를 HTML로 바꾸고 붙여넣기 (글꼴·줄바꿈이 가장 정확합니다). "
                      "기본 모드에 붙여넣으려면 본문 복사를 씁니다.</dd>"
