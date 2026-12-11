@@ -4,7 +4,9 @@ Usage: python tools/check_images.py images/src/*.html --out images
 thumbnail.html is captured at 1080x1080, every other file at 1080x1350.
 For each file: wait for Pretendard, check the page fits the frame, check
 that every visible text run and every element marked data-content stays
-inside the 72px margin, and that no text is smaller than 28px. The PNG is
+inside the 72px margin, that no text is smaller than 28px, and that the
+`moneyindex` watermark (element with data-watermark) sits in the bottom-right
+corner of the safe area without touching other text. The PNG is
 written either way; the exit code is 1 when any image has a problem.
 """
 import argparse
@@ -20,6 +22,8 @@ MARGIN = 72
 MIN_FONT_PX = 28
 SCALE = 2
 TOLERANCE = 1.0
+WATERMARK_TEXT = "moneyindex"
+WATERMARK_CORNER = 40  # how far from the safe-area corner the watermark may sit
 PREINSTALLED_CHROMIUM = Path("/opt/pw-browsers/chromium")
 
 
@@ -64,6 +68,16 @@ COLLECT_JS = """
 }
 """
 
+WATERMARK_JS = """
+() => {
+  const el = document.querySelector('[data-watermark]');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return {text: el.textContent.trim(), font: parseFloat(getComputedStyle(el).fontSize),
+    left: r.left, top: r.top, right: r.right, bottom: r.bottom};
+}
+"""
+
 FONT_JS = """
 () => [...document.fonts].some(
   f => f.family.replace(/["']/g, '') === 'Pretendard' && f.status === 'loaded')
@@ -82,6 +96,24 @@ def layout_problems(items: list[dict], safe: Box) -> list[str]:
                 f"(x {it['left']:.0f}~{it['right']:.0f}, y {it['top']:.0f}~{it['bottom']:.0f})")
         if it["font"] is not None and it["font"] < MIN_FONT_PX:
             problems.append(f"글자 {it['font']:.0f}px < {MIN_FONT_PX}px: '{it['label']}'")
+    return problems
+
+
+def watermark_problems(mark: dict | None, items: list[dict], height: int) -> list[str]:
+    """Messages when the moneyindex watermark is missing, misplaced or overlaps text."""
+    if mark is None:
+        return [f"워터마크 없음: data-watermark 요소에 '{WATERMARK_TEXT}'를 오른쪽 아래에 넣는다"]
+    problems = []
+    if mark["text"].lower() != WATERMARK_TEXT:
+        problems.append(f"워터마크 글자가 '{WATERMARK_TEXT}'가 아니다: '{mark['text']}'")
+    safe = safe_box(height)
+    if mark["right"] < safe.right - WATERMARK_CORNER or mark["bottom"] < safe.bottom - WATERMARK_CORNER:
+        problems.append("워터마크가 오른쪽 아래 모서리(72px 여백 안쪽)에 있지 않다")
+    for it in items:
+        apart = (it["right"] <= mark["left"] or it["left"] >= mark["right"]
+                 or it["bottom"] <= mark["top"] or it["top"] >= mark["bottom"])
+        if not apart:
+            problems.append(f"워터마크가 '{it['label']}'와 겹친다")
     return problems
 
 
@@ -104,7 +136,13 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
             "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
         if size[0] > WIDTH or size[1] > height:
             problems.append(f"문서 크기 {size[0]}x{size[1]}가 {WIDTH}x{height}를 넘는다. 내용을 줄인다")
-        problems += layout_problems(page.evaluate(COLLECT_JS), safe_box(height))
+        items = page.evaluate(COLLECT_JS)
+        problems += layout_problems(items, safe_box(height))
+        mark = page.evaluate(WATERMARK_JS)
+        others = [it for it in items if not (mark and it["font"] is not None
+                  and it["left"] >= mark["left"] - 1 and it["right"] <= mark["right"] + 1
+                  and it["top"] >= mark["top"] - 1 and it["bottom"] <= mark["bottom"] + 1)]
+        problems += watermark_problems(mark, others, height)
         png = out_dir / f"{html.stem}.png"
         page.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": WIDTH, "height": height})
     finally:

@@ -4,7 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from check_images import (  # noqa: E402
-    BODY_HEIGHT, MARGIN, THUMB_HEIGHT, frame_height, layout_problems, safe_box)
+    BODY_HEIGHT, MARGIN, THUMB_HEIGHT, frame_height, layout_problems, safe_box,
+    watermark_problems)
 
 
 def item(left, top, right, bottom, font=32.0, label="t"):
@@ -36,3 +37,30 @@ def test_small_text_fails_but_shapes_have_no_font():
 
 def test_subpixel_tolerance():
     assert layout_problems([item(MARGIN - 0.5, MARGIN - 0.5, 1008.5, 1278.5)], BODY) == []
+
+
+def wm(left=850.0, top=1220.0, right=1008.0, bottom=1278.0, text="moneyindex", font=30.0):
+    return {"text": text, "font": font, "left": left, "top": top, "right": right, "bottom": bottom}
+
+
+def test_watermark_in_bottom_right_passes():
+    assert watermark_problems(wm(), [item(72, 1220, 700, 1278)], BODY_HEIGHT) == []
+
+
+def test_watermark_missing_or_wrong_text_fails():
+    assert watermark_problems(None, [], BODY_HEIGHT)
+    assert watermark_problems(wm(text="블로그"), [], BODY_HEIGHT)
+
+
+def test_watermark_must_sit_bottom_right():
+    assert watermark_problems(wm(left=72, right=230), [], BODY_HEIGHT)
+    assert watermark_problems(wm(top=300, bottom=358), [], BODY_HEIGHT)
+
+
+def test_watermark_overlapping_text_fails():
+    problems = watermark_problems(wm(), [item(72, 1220, 900, 1278, label="출처")], BODY_HEIGHT)
+    assert any("출처" in p for p in problems)
+
+
+def test_watermark_thumbnail_height():
+    assert watermark_problems(wm(top=950, bottom=1008), [], THUMB_HEIGHT) == []

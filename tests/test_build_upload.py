@@ -69,9 +69,9 @@ def test_build_writes_both_files(tmp_path):
         assert "<h1" not in body
     naver_body = naver.split('<div id="body">', 1)[1].split("</div></div>")[0]
     assert "class=" not in naver_body and not re.search(r"<h[1-6]", naver_body)
-    assert "<b>-0.01%</b>" in naver_body and "#서울아파트" in naver_body
+    assert '<b><span style="background-color:#FFF2A8">-0.01%</span></b>' in naver_body and "#서울아파트" in naver_body
     tistory_body = tistory.split('<div id="body">', 1)[1]
-    assert "<h2>1. 지역별 변동률</h2>" in tistory_body and "<strong>-0.01%</strong>" in tistory_body
+    assert "<h2>1. 지역별 변동률</h2>" in tistory_body and '<strong><mark style="background-color:#FFF2A8;color:inherit">-0.01%</mark></strong>' in tistory_body
     assert "#서울아파트" not in tistory_body
     assert "서울아파트, 한국부동산원, 아파트전세" in tistory
 
