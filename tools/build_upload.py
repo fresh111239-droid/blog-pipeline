@@ -110,9 +110,19 @@ def _starts_block(line: str) -> bool:
                 or SECTION_RE.match(s) or H3_RE.match(s))
 
 
+HIGHLIGHT = "#FFF2A8"  # 형광펜 노랑. **굵게**로 표시한 핵심 사실에 배경색으로 입힌다.
+
+
+def _marked(bold_tag: str, inner: str) -> str:
+    """Bold + highlighter. Naver's editor keeps a span background; Tistory gets <mark>."""
+    if bold_tag == "b":
+        return f'<b><span style="background-color:{HIGHLIGHT}">{inner}</span></b>'
+    return f'<{bold_tag}><mark style="background-color:{HIGHLIGHT};color:inherit">{inner}</mark></{bold_tag}>'
+
+
 def inline(text: str, bold_tag: str) -> str:
     out = html.escape(text, quote=False)
-    out = re.sub(r"\*\*(.+?)\*\*", rf"<{bold_tag}>\1</{bold_tag}>", out)
+    out = re.sub(r"\*\*(.+?)\*\*", lambda m: _marked(bold_tag, m.group(1)), out)
     return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
 
 
