@@ -155,7 +155,7 @@
 ### 제작 방식
 - 모든 이미지는 **HTML + CSS**로 만든다.
 - **Python으로 Playwright를 실행**해 HTML을 **PNG로 캡처**한다.
-- 캡처와 규격 점검은 `python tools/check_images.py images/src/*.html --out images`로 한다(대표 이미지 1080×1080, 본문 이미지 1080×1350).
+- 캡처와 규격 점검은 저장소 루트에서 `python tools/check_images.py "output/[주제]/images/src/*.html"`로 한다(패턴은 도구가 펼치고, PNG는 `images/`에 저장된다. 대표 이미지 1080×1080, 본문 이미지 1080×1350).
 
 ### 폰트
 - 대표 이미지와 본문 이미지 모두 **Pretendard**를 쓴다. 이미지마다 글꼴이 달라지지 않도록 설치 여부와 관계없이 CDN으로 불러온다.
