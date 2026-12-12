@@ -15,10 +15,14 @@ corner of the safe area without touching other text. The PNG is
 written either way; the exit code is 1 when any image has a problem.
 """
 import argparse
+import glob
 import json
+import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
+
+from build_upload import CATEGORIES
 
 WIDTH = 1080
 THUMB_HEIGHT = 1080
