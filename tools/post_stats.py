@@ -80,6 +80,18 @@ def hashtags(text: str) -> list[str]:
     return [t.lstrip("#") for t in tag_lines[-1].split()] if tag_lines else []
 
 
+def squash(text: str) -> str:
+    """Lowercase and drop spaces and joiners, so "GMR-001" matches #GMR001."""
+    return re.sub(r"[\s\-·.,/]", "", text).lower()
+
+
+def tag_in_text(tag: str, squashed: str) -> bool:
+    """A tag counts if it is in the text, or is two body words joined (#비트코인전망)."""
+    if tag in squashed:
+        return True
+    return any(tag[:i] in squashed and tag[i:] in squashed for i in range(2, len(tag) - 1))
+
+
 def hashtag_problems(text: str) -> list[str]:
     tags = hashtags(text)
     if len(tags) != HASHTAG_COUNT:
