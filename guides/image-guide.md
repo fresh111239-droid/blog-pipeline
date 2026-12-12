@@ -215,7 +215,7 @@
 | 여러 값 정리 | 표(열 4개·행 5개 이하) |
 
 ### 6-4. 자동 점검
-`python tools/check_images.py images/src/*.html --out images`가 캡처하면서 아래를 확인하고, 문제가 있으면 `ok: false`와 이유를 낸다.
+`python tools/check_images.py "output/[주제]/images/src/*.html"`가 캡처하면서 아래를 확인하고(본문 이미지의 카테고리 태그 `카테고리 · 섹션 이름`과 `출처 ...` 줄 포함), 문제가 있으면 `ok: false`와 이유를 낸다.
 - 크기: thumbnail 1080×1080, 나머지 1080×1350을 넘지 않는가
 - Pretendard 폰트가 실제로 불러와졌는가
 - 모든 글자와 `data-content` 표시 요소(막대·선)가 사방 72px 여백 안에 있는가
