@@ -25,6 +25,13 @@ HL_MAX = 4
 HL_SPAN_MAX = 60
 SECTIONS_MIN = 3
 SECTIONS_MAX = 4
+# seo-guide 2-2·4-2: main keyword in the title's first 10 chars, 3~9 times in the body
+# (10+ is the 반복 의심 line), 2~3 sub keywords from autocomplete.
+TITLE_KEYWORD_POS = 10
+KEYWORD_USES_MIN = 3
+KEYWORD_USES_MAX = 9
+SUBS_MIN = 2
+SUBS_MAX = 3
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
 SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
