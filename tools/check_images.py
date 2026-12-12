@@ -204,14 +204,20 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("html", nargs="+", type=Path)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("html", nargs="+", help="HTML 파일 또는 images/src/*.html 패턴")
+    parser.add_argument("--out", type=Path, default=None, help="기본값: src/ 위 폴더(images/)")
     args = parser.parse_args()
-    missing = [str(p) for p in args.html if not p.is_file()]
-    if missing:
-        print(f"없는 파일: {', '.join(missing)}", file=sys.stderr)
+    htmls = expand_html_args(args.html)
+    missing = [str(p) for p in htmls if not p.is_file()]
+    if not htmls or missing:
+        print(f"없는 파일: {', '.join(missing) or ' '.join(args.html)}", file=sys.stderr)
         return 2
-    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        out = resolve_out(htmls, args.out)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
 
     from playwright.sync_api import sync_playwright
 
