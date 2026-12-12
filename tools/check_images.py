@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from build_upload import CATEGORIES
+from build_upload import CATEGORIES, LEGACY_CATEGORIES
 
 WIDTH = 1080
 THUMB_HEIGHT = 1080
