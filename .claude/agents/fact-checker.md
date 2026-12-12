@@ -89,7 +89,7 @@ model: opus
 ```markdown
 # [주제] 사실 검수
 
-- 검수일: 2026-12-DD
+- 검수일: YYYY-MM-DD
 - 기준: output/[주제]/research.md
 
 ## 글 검수: PASS 또는 FAIL
