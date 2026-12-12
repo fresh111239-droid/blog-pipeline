@@ -56,7 +56,7 @@ def test_too_many_sections_fail():
 def test_short_body_fails():
     result = stats(make_post(1200))
     assert not result["ok"]
-    assert any("1500" in p for p in result["problems"])
+    assert any("3000" in p for p in result["problems"])
 
 
 def test_source_without_link_fails():
