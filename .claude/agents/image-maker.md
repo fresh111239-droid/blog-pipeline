@@ -45,7 +45,8 @@ model: sonnet
 
 # 캡처 방법
 
-- 각 이미지마다 HTML 파일 하나를 만들고, 저장소의 `tools/check_images.py`로 한 번에 캡처한다: `python [저장소]/tools/check_images.py images/src/*.html --out images` (주제 폴더에서 실행). 대표 이미지는 1080×1080, 본문 이미지는 1080×1350, `device_scale_factor=2`로 찍힌다.
+- 각 이미지마다 HTML 파일 하나를 만들고, 저장소 루트에서 `tools/check_images.py`로 한 번에 캡처한다: `python tools/check_images.py "output/[주제]/images/src/*.html"`. 패턴은 따옴표로 감싸 넘긴다(PowerShell은 `*`를 펼치지 않으므로 도구가 펼친다). PNG는 `src/` 위 `images/`에 저장되므로 `--out`은 쓰지 않는다. 경로는 Windows 형식(`C:/Users/...`)이나 상대 경로만 쓴다. Git Bash 형식(`/c/Users/...`)을 Python에 넘기면 `C:\c\Users\...`라는 엉뚱한 폴더가 생기므로 도구가 거부한다. 대표 이미지는 1080×1080, 본문 이미지는 1080×1350, `device_scale_factor=2`로 찍힌다.
+- 본문 이미지에는 맨 위 카테고리 태그(`AI · 요금제`처럼 `카테고리 · 섹션 이름`, 한 요소의 글자로)와 맨 아래 `출처 ...` 줄이 있어야 도구가 `ok`를 낸다.
 - 출력의 `ok`가 `false`인 이미지는 `problems`(크기 초과, 여백 침범, 28px 미만 글자, 폰트 미로딩)대로 고쳐 다시 캡처한다. 크기를 넘으면 세로를 늘리지 말고 내용을 줄인다.
 - 본문 이미지는 세로가 고정이므로 내용이 위로 몰려 아래가 비지 않게 세로 가운데 또는 고르게 배치한다.
 - 배경은 **흰색 기반의 밝은 톤**이다(image-guide.md). 어두운 배경은 쓰지 않는다(코드 창만 예외). body에 배경(`#ffffff`)과 최소 높이를 지정하고, 이미지 바깥에 1px 연한 회색 테두리를 둬 흰 본문 위에서도 경계가 보이게 한다. 캔버스 가장자리에서 카드가 잘리지 않아야 한다.
