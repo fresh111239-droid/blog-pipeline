@@ -94,6 +94,32 @@ def test_more_than_ten_images_fails():
     assert any("이미지" in p for p in result["problems"])
 
 
+def test_hashtags_must_be_ten():
+    result = stats(make_post(1800, tags=" ".join(f"#{w}" for w in TAG_WORDS[:9])))
+    assert result["hashtags"] == 9
+    assert any("해시태그 9개" in p for p in result["problems"])
+    assert any("해시태그" in p for p in stats(make_post(1800, tags=""))["problems"])
+
+
+def test_hashtag_must_appear_in_text_ignoring_spaces():
+    spaced = make_post(1800).replace("주택금융공사", "주택 금융공사", 1)
+    assert stats(spaced)["ok"], stats(spaced)["problems"]
+    outside = make_post(1800, tags=TAGS.replace("#만기", "#부동산투자"))
+    assert any("부동산투자" in p for p in stats(outside)["problems"])
+
+
+def test_relative_dates_fail():
+    for word in ("어제", "이번 주", "지난달", "올해", "지난 4일", "내일"):
+        post = make_post(1800).replace("가" * 20, f"{word} 발표가 있었다", 1)
+        assert any("상대 날짜" in p for p in stats(post)["problems"]), word
+
+
+def test_relative_date_lookalikes_pass():
+    for phrase in ("국민내일배움카드", "2026년 12월 4일", "전년 동기 대비", "같은 기간"):
+        post = make_post(1800).replace("가" * 20, phrase, 1)
+        assert stats(post)["ok"], (phrase, stats(post)["problems"])
+
+
 def test_ten_images_passes():
     post = make_post(1800).replace(
         "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 11)) + "\n참고 출처", 1)
