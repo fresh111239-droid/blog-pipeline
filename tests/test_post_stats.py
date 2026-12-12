@@ -28,7 +28,7 @@ def test_within_limits_passes():
 
 
 def test_too_long_fails():
-    result = stats(make_post(3000))
+    result = stats(make_post(3500))
     assert not result["ok"]
     assert any("본문" in p for p in result["problems"])
 
@@ -77,3 +77,23 @@ def test_highlight_markers_not_counted_and_limits():
     assert any("형광펜" in p for p in stats(too_many)["problems"])
     too_long = base.replace("참고 출처", "==" + "라" * 61 + "==\n참고 출처", 1)
     assert any("형광펜" in p for p in stats(too_long)["problems"])
+
+
+def test_2500_chars_passes_after_limit_raised():
+    result = stats(make_post(2500))
+    assert result["ok"], result["problems"]
+
+
+def test_more_than_ten_images_fails():
+    post = make_post(1800).replace(
+        "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 12)) + "\n참고 출처", 1)
+    result = stats(post)
+    assert result["images"] == 11
+    assert any("이미지" in p for p in result["problems"])
+
+
+def test_ten_images_passes():
+    post = make_post(1800).replace(
+        "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 11)) + "\n참고 출처", 1)
+    result = stats(post)
+    assert result["images"] == 10 and result["ok"], result["problems"]

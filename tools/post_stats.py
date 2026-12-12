@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 BODY_MIN = 1500
-BODY_MAX = 2200
+BODY_MAX = 3000
+IMAGES_MAX = 10
 BOLD_MAX = 8
 BOLD_SPAN_MAX = 30
 HL_MAX = 4
@@ -41,6 +42,19 @@ def body_lines(text: str) -> list[str]:
         if not IMAGE_RE.match(line):
             body.append(line)
     return body
+
+
+def image_count(text: str) -> int:
+    """Count body image lines (![..](..) or [IMAGE : ..]) between the title and 참고 출처."""
+    lines = text.splitlines()
+    start = next((i + 1 for i, line in enumerate(lines) if line.startswith("# ")), 0)
+    count = 0
+    for line in lines[start:]:
+        if SOURCES_RE.match(line):
+            break
+        if IMAGE_RE.match(line):
+            count += 1
+    return count
 
 
 def source_items(text: str) -> list[str] | None:
@@ -87,8 +101,11 @@ def stats(text: str) -> dict:
         problems.append(f"형광펜 {HL_SPAN_MAX}자 넘는 문장 {len(long_hl)}개")
     if not SECTIONS_MIN <= sections <= SECTIONS_MAX:
         problems.append(f"소제목 {sections}개 (기준 {SECTIONS_MIN}~{SECTIONS_MAX}개)")
+    images = image_count(text)
+    if images > IMAGES_MAX:
+        problems.append(f"본문 이미지 {images}장 (기준 {IMAGES_MAX}장 이하)")
     problems += source_problems(text)
-    return {"body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
+    return {"images": images, "body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
             "ok": not problems, "problems": problems, "notes": notes}
 
 
