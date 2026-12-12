@@ -263,7 +263,10 @@ def main() -> int:
     except OSError as exc:
         print(f"cannot read {path}: {exc}", file=sys.stderr)
         return 2
-    result = stats(text)
+    keywords, load_problems = load_keywords(path)
+    result = stats(text, keywords)
+    if load_problems:
+        result = {**result, "ok": False, "problems": result["problems"] + load_problems}
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["ok"] else 1
