@@ -480,6 +480,8 @@
 - 네이버 보도자료, 「블로그 홈 개편, 새로운 방향성 공개」 (2025-09-08) — https://www.navercorp.com/media/pressReleasesDetail?seq=33269
 - 네이버 보도자료, 「<네이버가 알려주는 네이버 검색> 시리즈 연재 시작」 — https://navercorp.com/media/pressReleasesDetail?seq=29355
 - 네이버 검색 공식 블로그 — http://blog.naver.com/naver_search
+- 네이버 보도자료, 「출처의 신뢰도에 기반한 UGC검색 알고리듬 'C-Rank', 검색 주제별로 더욱 고도화」 (2018-01-12, 2026-12-12 원문 확인) — https://navercorp.com/media/pressReleasesDetail?seq=29672
+- 네이버 검색 공식 블로그, 「네이버 검색에 새롭게 적용된 D.I.A. 랭킹을 소개합니다」 (2018-06-12, 2026-12-12 원문 확인) — https://m.blog.naver.com/naver_search/221297090120
 - 네이버 검색 공식 블로그, 「AI 시대에 사용자의 선택을 받는 콘텐츠 작성 가이드」 (2026-05-26, 원문 확인) — https://m.blog.naver.com/naver_search/224296857688
 - 네이버 검색 공식 블로그, 「AI 시대에 사용자의 선택을 받는 콘텐츠 작성 가이드_실전편」 (2026-06-04, 원문 확인) — https://m.blog.naver.com/naver_search/224305800678
 - 네이버 서치어드바이저, 「콘텐츠 작성시 권장 사항」 (2026-12-10 조회, 원문 확인) — https://searchadvisor.naver.com/guide/content-basic
