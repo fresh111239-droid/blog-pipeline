@@ -2,6 +2,7 @@
 
 Skips files outside the repo, git-ignored files (output/, data/), and cloud
 sessions (CLAUDE_CODE_REMOTE), so the daily cloud run never pushes.
+If the push is rejected because the remote moved, it rebases once and retries.
 Never blocks the tool call: always exits 0 and only logs to stderr.
 """
 import json
