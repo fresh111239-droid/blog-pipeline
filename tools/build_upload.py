@@ -161,8 +161,14 @@ def jpeg_bytes(path: Path) -> bytes | None:
     return out.getvalue()
 
 
-@functools.lru_cache(maxsize=None)
 def _encoded(path: Path) -> tuple[str, bytes]:
+    """(mime, bytes) to embed. Cached per file version so both pages share one conversion."""
+    stat = path.stat()
+    return _encode_cached(path, stat.st_mtime_ns, stat.st_size)
+
+
+@functools.lru_cache(maxsize=None)
+def _encode_cached(path: Path, _mtime_ns: int, _size: int) -> tuple[str, bytes]:
     raw = path.read_bytes()
     if len(raw) > LARGE_IMAGE_BYTES:
         jpg = jpeg_bytes(path)
