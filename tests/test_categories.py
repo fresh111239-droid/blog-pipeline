@@ -21,6 +21,15 @@ def read(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
+def test_economy_names_replace_stock_names():
+    # 2026-12-12 사용자 안내: 국내주식 → 국내경제, 해외주식 → 해외경제
+    assert "국내경제" in CATEGORIES and "해외경제" in CATEGORIES
+    assert "국내주식" not in CATEGORIES and "해외주식" not in CATEGORIES
+    assert LEGACY_CATEGORIES == {"국내주식": "국내경제", "해외주식": "해외경제"}
+    assert canonical_category("해외주식") == "해외경제"
+    assert canonical_category("부동산") == "부동산"
+
+
 @pytest.mark.parametrize("rel", [
     "CLAUDE.md", "guides/daily-routine.md", "guides/tistory-seo-guide.md", ".claude/agents/assembler.md"])
 def test_category_lists_match(rel):
