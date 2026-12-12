@@ -59,9 +59,9 @@
 - 걸리면: fact-checker가 FAIL을 낸 이유가 글 구조 문제(빼고 나니 문맥이 끊김, 섹션이 비었음 등)면 factcheck.md를 근거로 writer를 다시 실행하고 fact-checker를 다시 돌린다. 사실 문제면 fact-checker를 다시 실행한다. 최대 2회.
 
 ### 관문 I — 이미지
-- image-maker 완료 뒤 **fact-checker를 이미지 모드로 실행**해 `images/src/*.html`의 텍스트를 research.md 검증 표시와 대조한다
+- image-maker 완료 뒤 **fact-checker를 이미지 모드로 실행**해 `images/src/*.html`의 텍스트를 research.md 검증 표시와 factcheck.md "이미지에 쓸 수 있는 사실"에 대조한다
 - 오케스트레이터가 PNG를 직접 열어 글자 잘림, 빈 여백, 단일 출처 수치가 없는지 본다
-- `python tools/check_images.py images/src/*.html --out images`가 모두 `ok`인가(대표 1080×1080, 본문 1080×1350, 72px 여백, 28px 이상 글자, 폰트). 본문 이미지마다 카테고리 태그와 출처 줄이 있는가(`guides/image-guide.md` 6장, 숏폼 재료 기준)
+- `python tools/check_images.py "output/[주제]/images/src/*.html"`이 모두 `ok`인가(패턴은 따옴표로 감싸 넘기면 도구가 펼친다. PNG는 `images/`에 저장된다. 대표 1080×1080, 본문 1080×1350, 72px 여백, 28px 이상 글자, 폰트, 워터마크, 본문 이미지의 카테고리 태그·출처 줄)
 - 외부 이미지를 쓴 경우: PNG를 직접 열어 얼굴·로고·별도 저작권 표시가 없는지, 출처 줄에 기관명과 이용허락 유형이 있는지 확인한다
 - 걸리면: 위반 내용을 적어 image-maker를 다시 실행한다 (해당 이미지만, 최대 2회)
 
