@@ -224,7 +224,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = launch(p)
         try:
-            results = [capture(browser, html, args.out) for html in sorted(args.html)]
+            results = [capture(browser, html, out) for html in sorted(htmls)]
         finally:
             browser.close()
     sys.stdout.reconfigure(encoding="utf-8")
