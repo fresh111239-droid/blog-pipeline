@@ -147,7 +147,9 @@ def stats(text: str) -> dict:
     if images > IMAGES_MAX:
         problems.append(f"본문 이미지 {images}장 (기준 {IMAGES_MAX}장 이하)")
     problems += source_problems(text)
-    return {"images": images, "body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
+    problems += hashtag_problems(text)
+    problems += relative_date_problems(text)
+    return {"images": images, "hashtags": len(hashtags(text)), "body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
             "ok": not problems, "problems": problems, "notes": notes}
 
 
