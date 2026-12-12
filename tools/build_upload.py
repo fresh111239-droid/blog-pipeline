@@ -140,9 +140,81 @@ def inline(text: str, bold_tag: str) -> str:
     return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
 
 
+LARGE_IMAGE_BYTES = 1_000_000  # 이보다 큰 PNG(사진이 들어간 대표 이미지 등)는 JPEG로 넣는다
+JPEG_QUALITY = 88
+
+
+def jpeg_bytes(path: Path) -> bytes | None:
+    """Re-encode a large PNG as JPEG on a white background. None if Pillow is missing."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    with Image.open(path) as img:
+        rgba = img.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.getchannel("A"))
+    out = io.BytesIO()
+    flat.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True)
+    return out.getvalue()
+
+
+@functools.lru_cache(maxsize=None)
+def _encoded(path: Path) -> tuple[str, bytes]:
+    raw = path.read_bytes()
+    if len(raw) > LARGE_IMAGE_BYTES:
+        jpg = jpeg_bytes(path)
+        if jpg is not None and len(jpg) < len(raw):
+            return "image/jpeg", jpg
+    return "image/png", raw
+
+
 def data_uri(folder: Path, src: str) -> str:
-    path = (folder / src).resolve()
-    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    mime, data = _encoded((folder / src).resolve())
+    return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
+
+# ---------- self-check of the written pages (gate A) ----------
+
+DATA_URI_RE = re.compile(r"data:image/[a-z]+;base64,[A-Za-z0-9+/=*]*")
+TAG_RE = re.compile(r"<[^>]+>")
+TAG_LINE_RE = re.compile(r"#[^\s#<]+(?:\s+#[^\s#<]+)+")
+LEFTOVERS = ("**", "==", "[IMAGE :")
+
+
+def _body(page: str) -> str:
+    return page.split('<div id="body">', 1)[1].split("</div></div>", 1)[0]
+
+
+def verify_pages(naver: str, tistory: str, body_images: int, has_thumb: bool,
+                 title: str) -> tuple[list[str], dict]:
+    """Check the written pages the way gate A does, so one command answers it."""
+    problems: list[str] = []
+    nb, tb = _body(naver), _body(tistory)
+    n_imgs, t_imgs = nb.count("<img"), tb.count("<img")
+    want_t = body_images + (1 if has_thumb else 0)
+    if n_imgs != body_images:
+        problems.append(f"네이버 <img {n_imgs}개 (기준 본문 이미지 {body_images}개, 대표 제외)")
+    if t_imgs != want_t:
+        problems.append(f"티스토리 <img {t_imgs}개 (기준 {want_t}개, 대표 포함)")
+    for name, body in (("네이버", nb), ("티스토리", tb)):
+        srcs = re.findall(r'<img src="([^"]{0,40})', body)
+        if any(not re.match(r"data:image/(png|jpeg);base64,", s) for s in srcs):
+            problems.append(f"{name} 이미지가 base64로 들어 있지 않다")
+    leftovers = sorted({m for body in (nb, tb) for m in LEFTOVERS if m in DATA_URI_RE.sub("", body)})
+    problems += [f"변환되지 않은 표시 '{m}'가 남았다" for m in leftovers]
+    if "class=" in nb:
+        problems.append("네이버 본문에 class=가 있다(인라인 서식만 쓴다)")
+    if re.search(r"<h[1-6]", nb):
+        problems.append("네이버 본문에 <h1>~<h6>가 있다")
+    if "<h1" in tb:
+        problems.append("티스토리 본문에 <h1>이 있다")
+    if TAG_LINE_RE.search(TAG_RE.sub(" ", DATA_URI_RE.sub("", tb))):
+        problems.append("티스토리 본문에 해시태그 줄이 있다(태그 칸에 넣는다)")
+    for name, body in (("네이버", nb), ("티스토리", tb)):
+        if title and TAG_RE.sub("", body).strip().startswith(title):
+            problems.append(f"{name} 본문 첫머리에 글 제목이 있다")
+    return problems, {"naver_imgs": n_imgs, "tistory_imgs": t_imgs, "leftovers": leftovers}
 
 
 # ---------- Naver: inline styles only, editor-friendly ----------
