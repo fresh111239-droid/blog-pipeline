@@ -432,10 +432,15 @@ def build(folder: Path, category: str) -> dict:
                           tistory_body(blocks, folder, thumb, title), TISTORY_CSS)
     (folder / NAVER_FILE).write_text(naver, encoding="utf-8")
     (folder / TISTORY_FILE).write_text(tistory, encoding="utf-8")
+    page_problems, checks = verify_pages(naver, tistory, len(images), bool(thumb), title)
+    problems += page_problems
+    used = images + ([thumb] if thumb else [])
+    jpeg_images = [s for s in dict.fromkeys(used) if _encoded((folder / s).resolve())[0] == "image/jpeg"]
 
     n_bold = len(re.findall(r"\*\*(.+?)\*\*", md))
     return {"ok": not problems, "problems": problems, "title": title, "category": category,
             "images": len(images) + (1 if thumb else 0), "naver_body_bytes": naver_bytes,
+            "checks": checks, "jpeg_images": jpeg_images,
             "bold": n_bold, "tags": words,
             "files": [str(folder / NAVER_FILE), str(folder / TISTORY_FILE)]}
 
