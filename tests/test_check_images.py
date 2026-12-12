@@ -105,3 +105,11 @@ def test_body_image_needs_category_tag_and_source_line():
     no_source = meta_problems([label("부동산 · 서울")], False)
     assert any("출처 줄" in p for p in no_source)
     assert meta_problems([label("제목만")], is_thumbnail=True) == []
+
+
+def test_new_and_old_stock_economy_tags_both_pass():
+    source = label("출처 SEC")
+    assert meta_problems([label("해외경제 · 실적"), source], False) == []
+    assert meta_problems([label("국내경제 · 공시"), source], False) == []
+    # 옛 이름으로 만든 이미지(2026-12-09~11 글)도 다시 검사할 수 있어야 한다
+    assert meta_problems([label("해외주식 · 실적"), source], False) == []
