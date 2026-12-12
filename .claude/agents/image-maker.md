@@ -52,7 +52,7 @@ model: sonnet
 - 배경은 **흰색 기반의 밝은 톤**이다(image-guide.md). 어두운 배경은 쓰지 않는다(코드 창만 예외). body에 배경(`#ffffff`)과 최소 높이를 지정하고, 이미지 바깥에 1px 연한 회색 테두리를 둬 흰 본문 위에서도 경계가 보이게 한다. 캔버스 가장자리에서 카드가 잘리지 않아야 한다.
 - 폰트는 image-guide.md 5장의 **Pretendard CDN**을 HTML `<head>`에 넣어 불러온다.
 - 캡처 전에 `await page.evaluate("document.fonts.ready")`로 폰트 로딩을 기다리고, `[...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Pretendard' && f.status === 'loaded')`가 `true`인지 확인한다. (`document.fonts.check()`는 CDN CSS를 아예 못 불러와도 `true`를 돌려줄 수 있어 쓰지 않는다.) `false`이면 다른 폰트로 대체된 상태이므로 그대로 캡처하지 않는다. 다시 시도해도 실패하면 완료 보고에 적는다.
-- Playwright가 설치되어 있지 않으면 `pip install playwright` 후, `/opt/pw-browsers/chromium`이 없을 때만 `python -m playwright install chromium`을 실행한다. 폰트 확인은 check_images.py가 한다.
+- Playwright가 설치되어 있지 않으면 `pip install playwright pillow` 후, `/opt/pw-browsers/chromium`이 없을 때만 `python -m playwright install chromium`을 실행한다. 폰트 확인은 check_images.py가 한다.
 
 # 자체 검수 루프
 
