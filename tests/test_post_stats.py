@@ -133,6 +133,94 @@ def test_relative_date_lookalikes_pass():
         assert stats(post)["ok"], (phrase, stats(post)["problems"])
 
 
+KW = {"main": "보금자리론", "subs": ["금리", "신청"],
+      "suggest": {"보금자리론": {"naver": ["보금자리론 금리", "보금자리론 신청", "보금자리론 조건"],
+                                 "google": ["보금자리론 자격"]}}}
+
+
+def make_kw_post(title: str = "보금자리론 금리 4.2%, 신청 조건은?",
+                 intro: str = "보금자리론 금리는 4.2%다.", uses: int = 3,
+                 heads: tuple = ("신청은 어디서 하나", "소득 기준은", "만기는")) -> str:
+    parts = ["# " + title, "", intro, ""]
+    per = 3300 // len(heads)
+    for i, head in enumerate(heads):
+        parts.append(f"▍{i + 1}. {head}")
+        word = "보금자리론은 금리 신청 " if i < uses else ""
+        parts.append(word + "가" * (per - len(word)))
+    parts += ["", "참고 출처", LINKED_SOURCE, "", TAGS]
+    return "\n".join(parts)
+
+
+def kw_problems(text: str, keywords: dict = KW) -> list[str]:
+    return stats(text, keywords)["problems"]
+
+
+def test_keyword_rules_pass():
+    assert kw_problems(make_kw_post()) == []
+
+
+def test_main_keyword_must_lead_title():
+    late = make_kw_post(title="PS5 없이 되나? 이번엔 보금자리론 금리")
+    assert any("제목" in p and "보금자리론" in p for p in kw_problems(late))
+    spaced = make_kw_post(title="보금 자리론 금리 4.2%, 신청 조건은?")
+    assert kw_problems(spaced) == []
+
+
+def test_main_keyword_not_repeated_in_title():
+    twice = make_kw_post(title="보금자리론 금리 4.2%, 보금자리론 신청")
+    assert any("반복" in p for p in kw_problems(twice))
+
+
+def test_main_keyword_in_intro():
+    assert any("도입" in p for p in kw_problems(make_kw_post(intro="금리는 4.2%다.")))
+
+
+def test_main_keyword_count_in_body():
+    # intro 1 + uses: 3~9 passes, 2 or 10+ fails
+    assert any("2회" in p for p in kw_problems(make_kw_post(uses=1)))
+    many = make_kw_post().replace("가" * 40, "보금자리론" * 7, 1)
+    assert any("11회" in p for p in kw_problems(many))
+
+
+def test_keyword_match_ignores_case_and_spaces():
+    kw = {"main": "PS 포탈", "subs": ["클라우드", "가격"], "suggest": {}}
+    text = make_kw_post(title="PS 포탈, PS5 없이 되나?", intro="ps포탈은 SIE 제품이다.",
+                        heads=("클라우드 조건", "가격", "지원 게임"))
+    text = text.replace("보금자리론은 금리 신청", "PS 포탈 클라우드 가격")
+    assert kw_problems(text, kw) == []
+
+
+def test_sub_keywords_must_be_used():
+    no_sub = make_kw_post().replace("신청", "접수")
+    assert any("서브 키워드" in p and "신청" in p for p in kw_problems(no_sub))
+    no_head = make_kw_post(heads=("어디서 하나", "소득 기준은", "만기는"))
+    assert any("소제목" in p for p in kw_problems(no_head))
+
+
+def test_keyword_file_format():
+    assert any("서브 키워드" in p for p in kw_problems(make_kw_post(), {**KW, "subs": ["금리"]}))
+    assert any("메인 키워드" in p for p in kw_problems(make_kw_post(), {**KW, "main": ""}))
+
+
+def test_keywords_must_come_from_suggestions():
+    off = {**KW, "subs": ["금리", "중도상환"]}
+    post = make_kw_post().replace("신청", "중도상환")
+    assert any("자동완성" in p and "중도상환" in p for p in kw_problems(post, off))
+    empty = {**KW, "subs": ["금리", "중도상환"], "suggest": {"보금자리론": {"naver": [], "google": []}}}
+    result = stats(post, empty)
+    assert result["ok"], result["problems"]
+    assert any("자동완성" in n for n in result["notes"])
+
+
+def test_missing_keywords_file_is_a_problem(tmp_path):
+    from post_stats import load_keywords
+    keywords, problems = load_keywords(tmp_path / "draft.md")
+    assert keywords is None and any("keywords.json" in p for p in problems)
+    (tmp_path / "keywords.json").write_text('{"main": "보금자리론", "subs": ["금리", "신청"]}', encoding="utf-8")
+    keywords, problems = load_keywords(tmp_path / "draft.md")
+    assert keywords["main"] == "보금자리론" and problems == []
+
+
 def test_ten_images_passes():
     post = make_post(3300).replace(
         "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 11)) + "\n참고 출처", 1)
