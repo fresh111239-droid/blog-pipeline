@@ -82,11 +82,12 @@ def test_highlight_markers_not_counted_and_limits():
 
 
 def test_minimum_is_3000_chars():
-    # 2026-12-12 사용자 결정: 본문 3,000자 이상(상한 4,000자)
+    # 2026-12-12 사용자 결정: 본문 3,000자 이상 3,500자 이하
     short = stats(make_post(2700))
     assert any("3000" in p for p in short["problems"])
     assert stats(make_post(3000))["ok"], stats(make_post(3000))["problems"]
-    assert stats(make_post(3900))["ok"], stats(make_post(3900))["problems"]
+    assert stats(make_post(3450))["ok"], stats(make_post(3450))["problems"]
+    assert any("3500" in p for p in stats(make_post(3600))["problems"])
 
 
 def test_more_than_ten_images_fails():
