@@ -23,7 +23,14 @@ from typing import NamedTuple
 NAVER_FILE = "네이버 전용 업로드 파일.html"
 TISTORY_FILE = "티스토리 전용 업로드 파일.html"
 NAVER_BODY_LIMIT = 4_800_000  # 네이버 에디터 본문 입력 5MB 제한에 여유를 둔 값(바이트)
-CATEGORIES = ("국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책", "자동차", "게임", "AI")
+CATEGORIES = ("국내경제", "해외경제", "암호화폐", "부동산", "대출 / 정책", "자동차", "게임", "AI")
+# 2026-12-12 이름 변경 전 글(폴더 `[해외주식] ...`, 이미지 태그 "해외주식 · ...")과 옛 입력 md를 읽을 때만 쓴다.
+LEGACY_CATEGORIES = {"국내주식": "국내경제", "해외주식": "해외경제"}
+
+
+def canonical_category(name: str) -> str:
+    """Current name for a category (old stock names map to the economy names)."""
+    return LEGACY_CATEGORIES.get(name, name)
 
 FONT = "'나눔고딕','NanumGothic','Nanum Gothic','Malgun Gothic',sans-serif"
 TEXT = "#333333"
