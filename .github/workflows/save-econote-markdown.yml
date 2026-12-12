@@ -64,9 +64,12 @@ jobs:
               raise SystemExit("The report heading does not match the date or a supported format.")
 
           if lines[0] == moneyindex_heading:
-              required_sections = ("최우선 글감", "국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책")
+              supported_section_orders = (
+                  ("최우선 글감", "국내경제", "해외경제", "암호화폐", "부동산", "대출 / 정책"),
+                  ("최우선 글감", "국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책"),
+              )
               sections = [line[3:].strip() for line in lines[1:] if line.startswith("## ")]
-              if tuple(sections[:len(required_sections)]) != required_sections:
+              if not any(tuple(sections[:len(order)]) == order for order in supported_section_orders):
                   raise SystemExit("The moneyindex report sections are missing or out of order.")
 
           if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|[?&](?:authkey|access_token)=", body, re.I):
