@@ -213,7 +213,8 @@ def source_problems(text: str) -> list[str]:
     return []
 
 
-def stats(text: str) -> dict:
+def stats(text: str, keywords: dict | None = None) -> dict:
+    """Measure a draft. Keyword rules run only when a keyword map is given."""
     body = body_lines(text)
     plain = [line for line in body if not SECTION_RE.match(line)]
     bolds = [m for line in plain for m in BOLD_RE.findall(line)]
