@@ -461,12 +461,12 @@ def build(folder: Path, category: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--category", required=True, choices=CATEGORIES)
+    parser.add_argument("--category", required=True, choices=CATEGORIES + tuple(LEGACY_CATEGORIES))
     args = parser.parse_args()
     if not (args.folder / "final.md").is_file():
         print(f"final.md가 없다: {args.folder}", file=sys.stderr)
         return 2
-    report = build(args.folder, args.category)
+    report = build(args.folder, canonical_category(args.category))
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0 if report["ok"] else 1
