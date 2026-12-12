@@ -123,7 +123,7 @@ output/[YYYY-MM-DD]/
 글감마다 `CLAUDE.md`의 순서와 관문(R → F → I → A)을 그대로 따른다.
 
 - 각 단계는 Agent 도구로 해당 서브에이전트(researcher, writer, fact-checker, image-maker, assembler)를 실행한다. 프롬프트에 주제 폴더 경로와 입력 md에서 뽑은 해당 항목(제목·요약·링크)을 넣는다. 그 이름의 에이전트가 없으면 general-purpose 서브에이전트에 "`.claude/agents/[에이전트].md`를 끝까지 읽고 그대로 따른다"고 지시한다. Agent 도구가 없으면 오케스트레이터가 해당 에이전트 문서를 읽고 직접 수행한다.
-- 관문 R 뒤, writer 전에 `CLAUDE.md`의 "검색어 확인"을 한다(`tools/naver_serp.py`로 상위 제목의 검색어·의도어·철자 변형만 뽑아 writer 프롬프트에 붙인다).
+- 관문 R 뒤, writer 전에 `CLAUDE.md`의 "검색어 확인"을 한다(`tools/naver_serp.py`로 상위 제목의 검색어·의도어·철자 변형만 뽑아 writer 프롬프트에 붙인다). 이어서 "키워드 확장"대로 `tools/keyword_suggest.py --out`으로 keywords.json을 만들고 `main`·`subs`를 채운다. 이 파일이 없으면 관문 F의 post_stats가 통과하지 않는다.
 - researcher에게는 입력 md의 원문 링크를 출발점으로 주되, 그 링크만으로 끝내지 말고 에이전트 규칙의 최소 요건(원문 소스 8개 이상 등)을 채우게 한다.
 - 두 글감은 서로 의존하지 않으므로 서브에이전트를 동시에 돌려도 된다.
 - 관문 확인, 리사이클 한도, 한도 초과 시 삭제 원칙은 `CLAUDE.md` 그대로다.
