@@ -111,6 +111,89 @@ def relative_date_problems(text: str) -> list[str]:
     return [f"상대 날짜 {len(found)}개: {shown} (절대 날짜로 쓴다)"]
 
 
+def keyword_re(word: str) -> re.Pattern:
+    """Match a keyword ignoring case and spaces ("PS 포탈" = "ps포탈")."""
+    chars = [re.escape(c) for c in word if not c.isspace()]
+    return re.compile(r"\s*".join(chars), re.IGNORECASE)
+
+
+def in_suggestions(word: str, suggestions: list[str]) -> bool:
+    return any(squash(word) in squash(s) for s in suggestions)
+
+
+def keyword_format_problems(keywords: dict) -> list[str]:
+    main = keywords.get("main")
+    subs = keywords.get("subs")
+    problems = []
+    if not isinstance(main, str) or not main.strip():
+        problems.append("keywords.json에 메인 키워드(main)가 없다")
+    if (not isinstance(subs, list) or not SUBS_MIN <= len(subs) <= SUBS_MAX
+            or not all(isinstance(s, str) and s.strip() for s in subs)):
+        problems.append(f"keywords.json의 서브 키워드(subs)는 {SUBS_MIN}~{SUBS_MAX}개다")
+    return problems
+
+
+def suggestion_problems(keywords: dict) -> tuple[list[str], list[str]]:
+    """Main and sub keywords must come from autocomplete when it returned anything."""
+    found = [s for per_query in (keywords.get("suggest") or {}).values() if isinstance(per_query, dict)
+             for source in per_query.values() if isinstance(source, list) for s in source]
+    if not found:
+        return [], ["자동완성 결과가 없어 키워드 출처 검사를 건너뛰었다"]
+    words = [keywords["main"]] + keywords["subs"]
+    missing = [w for w in words if not in_suggestions(w, found)]
+    if missing:
+        return [f"자동완성에 없는 키워드: {', '.join(missing)} (독자가 치는 말로 고른다)"], []
+    return [], []
+
+
+def placement_problems(text: str, main: str, subs: list[str]) -> list[str]:
+    title = title_line(text)
+    body = body_lines(text)
+    main_re = keyword_re(main)
+    problems = []
+    hit = main_re.search(title)
+    if not hit or len(re.sub(r"\s", "", title[:hit.start()])) > TITLE_KEYWORD_POS:
+        problems.append(f"제목 앞 {TITLE_KEYWORD_POS}자 안에 메인 키워드 '{main}'가 없다 (표기 그대로 맨 앞에)")
+    elif len(main_re.findall(title)) > 1:
+        problems.append(f"제목에서 메인 키워드 '{main}' 반복")
+    first_head = next((i for i, line in enumerate(body) if SECTION_RE.match(line)), len(body))
+    if not main_re.search(plain_text(body[:first_head])):
+        problems.append(f"도입(첫 소제목 앞)에 메인 키워드 '{main}'가 없다")
+    uses = len(main_re.findall(plain_text(body)))
+    if not KEYWORD_USES_MIN <= uses <= KEYWORD_USES_MAX:
+        problems.append(f"본문 메인 키워드 '{main}' {uses}회 (기준 {KEYWORD_USES_MIN}~{KEYWORD_USES_MAX}회)")
+    unused = [s for s in subs if not keyword_re(s).search(plain_text(body))]
+    if unused:
+        problems.append(f"본문에 없는 서브 키워드: {', '.join(unused)}")
+    heads = [line for line in body if SECTION_RE.match(line)]
+    if not any(keyword_re(w).search(h) for w in [main] + subs for h in heads):
+        problems.append("메인·서브 키워드가 들어간 소제목이 하나도 없다")
+    return problems
+
+
+def keyword_problems(text: str, keywords: dict) -> tuple[list[str], list[str]]:
+    """seo-guide 2-2·4-2: keyword map from keywords.json, checked against title and body."""
+    problems = keyword_format_problems(keywords)
+    if problems:
+        return problems, []
+    problems, notes = suggestion_problems(keywords)
+    return problems + placement_problems(text, keywords["main"], keywords["subs"]), notes
+
+
+def load_keywords(draft: Path) -> tuple[dict | None, list[str]]:
+    """Read keywords.json next to the draft (written at CLAUDE.md "검색어 확인")."""
+    path = draft.parent / "keywords.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, [f"keywords.json 없음 ({path.parent.name}, CLAUDE.md 검색어 확인 단계에서 만든다)"]
+    except (OSError, ValueError) as exc:
+        return None, [f"keywords.json을 읽지 못했다: {exc}"]
+    if not isinstance(data, dict):
+        return None, ["keywords.json은 객체여야 한다"]
+    return data, []
+
+
 def source_items(text: str) -> list[str] | None:
     """Return the list items under "참고 출처", or None if the section is missing."""
     lines = text.splitlines()
