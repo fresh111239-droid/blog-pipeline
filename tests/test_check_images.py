@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from check_images import (  # noqa: E402
@@ -64,3 +66,42 @@ def test_watermark_overlapping_text_fails():
 
 def test_watermark_thumbnail_height():
     assert watermark_problems(wm(top=950, bottom=1008), [], THUMB_HEIGHT) == []
+
+
+from check_images import expand_html_args, meta_problems, resolve_out  # noqa: E402
+
+
+def test_glob_is_expanded_inside_the_script(tmp_path):
+    src = tmp_path / "images" / "src"
+    src.mkdir(parents=True)
+    for name in ("thumbnail.html", "body-1.html", "body-2.html"):
+        (src / name).write_text("<p>x</p>", encoding="utf-8")
+    found = expand_html_args([str(src / "*.html")])
+    assert sorted(p.name for p in found) == ["body-1.html", "body-2.html", "thumbnail.html"]
+    assert expand_html_args([str(src / "body-1.html")]) == [src / "body-1.html"]
+
+
+def test_out_defaults_to_images_folder_and_rejects_outside_paths(tmp_path):
+    html = tmp_path / "post" / "images" / "src" / "body-1.html"
+    html.parent.mkdir(parents=True)
+    html.write_text("x", encoding="utf-8")
+    images = tmp_path / "post" / "images"
+    assert resolve_out([html], None) == images.resolve()
+    assert resolve_out([html], images) == images.resolve()
+    with pytest.raises(ValueError):
+        resolve_out([html], tmp_path / "c" / "Users" / "images")  # Git Bash /c/Users 경로가 잘못 풀린 경우
+
+
+def label(text):
+    return {"label": text, "font": 30.0, "left": 100, "top": 100, "right": 300, "bottom": 140}
+
+
+def test_body_image_needs_category_tag_and_source_line():
+    ok = [label("AI · 승인과 사용량 점검"), label("본문"), label("출처 Anthropic 고객센터 (")]
+    assert meta_problems(ok, is_thumbnail=False) == []
+    assert meta_problems([label("대출·정책 · 금리 비교"), label("출처 금융위원회")], False) == []
+    no_tag = meta_problems([label("본문"), label("출처 기관")], False)
+    assert any("카테고리 태그" in p for p in no_tag)
+    no_source = meta_problems([label("부동산 · 서울")], False)
+    assert any("출처 줄" in p for p in no_source)
+    assert meta_problems([label("제목만")], is_thumbnail=True) == []
