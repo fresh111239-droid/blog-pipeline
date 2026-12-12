@@ -132,7 +132,7 @@ output/[YYYY-MM-DD]/
 
 ## 6. 이미지 캡처 환경 (클라우드)
 
-1. `pip install playwright`. 클라우드 환경에는 Chromium이 `/opt/pw-browsers/chromium`에 미리 설치돼 있고, pip로 받은 Playwright 버전과 맞지 않아 기본 `launch()`가 실패할 수 있다. 그 경로가 있으면 `p.chromium.launch(executable_path='/opt/pw-browsers/chromium')`로 띄운다. 없을 때만 `python -m playwright install --with-deps chromium`을 실행한다.
+1. `pip install playwright pillow`(Pillow는 `build_upload.py`가 1MB 넘는 대표 이미지를 업로드 파일 안에서 JPEG로 줄일 때 쓴다). 클라우드 환경에는 Chromium이 `/opt/pw-browsers/chromium`에 미리 설치돼 있고, pip로 받은 Playwright 버전과 맞지 않아 기본 `launch()`가 실패할 수 있다. 그 경로가 있으면 `p.chromium.launch(executable_path='/opt/pw-browsers/chromium')`로 띄운다. 없을 때만 `python -m playwright install --with-deps chromium`을 실행한다.
 2. 폰트는 Pretendard CDN을 먼저 쓴다. 캡처 전에 Pretendard 로딩 확인(`image-guide.md` 5장)이 `false`면 다음 순서로 바꾼다.
    - `npm install pretendard`로 받은 `node_modules/pretendard/dist/web/static/woff2/` 파일을 HTML에서 `@font-face`로 직접 연결한다.
    - 그것도 안 되면 `apt-get install -y fonts-noto-cjk`로 Noto Sans CJK KR을 설치해 쓰고, 보고.md에 "Pretendard 대신 Noto Sans CJK KR 사용"을 적는다.
