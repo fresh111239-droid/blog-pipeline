@@ -208,9 +208,8 @@ def test_keywords_must_come_from_suggestions():
     post = make_kw_post().replace("신청", "중도상환")
     assert any("자동완성" in p and "중도상환" in p for p in kw_problems(post, off))
     empty = {**KW, "subs": ["금리", "중도상환"], "suggest": {"보금자리론": {"naver": [], "google": []}}}
-    result = stats(post, empty)
-    assert result["ok"], result["problems"]
-    assert any("자동완성" in n for n in result["notes"])
+    assert kw_problems(post, empty) == []
+    assert any("자동완성" in n for n in stats(post, empty)["notes"])
 
 
 def test_missing_keywords_file_is_a_problem(tmp_path):
