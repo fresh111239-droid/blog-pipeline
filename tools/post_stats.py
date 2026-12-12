@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 BODY_MIN = 3000  # 2026-12-12 사용자 결정: 본문 3,000자 이상
-BODY_MAX = 4000  # 상한은 사용자 지정 없음. 늘려 쓰기를 막는 장치로 둔다
+BODY_MAX = 3500  # 2026-12-12 사용자 결정: 상한 3,500자
 IMAGES_MAX = 10
 BOLD_MAX = 8
 BOLD_SPAN_MAX = 30
