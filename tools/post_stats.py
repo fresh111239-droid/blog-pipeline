@@ -66,6 +66,39 @@ def image_count(text: str) -> int:
     return count
 
 
+def title_line(text: str) -> str:
+    return next((line[2:] for line in text.splitlines() if line.startswith("# ")), "")
+
+
+def plain_text(lines: list[str]) -> str:
+    return HL_RE.sub(r"\1", BOLD_RE.sub(r"\1", "\n".join(lines)))
+
+
+def hashtags(text: str) -> list[str]:
+    """Words of the last hashtag line ("#a #b ..."), without the '#'."""
+    tag_lines = [line for line in text.splitlines() if HASHTAG_LINE_RE.match(line.strip())]
+    return [t.lstrip("#") for t in tag_lines[-1].split()] if tag_lines else []
+
+
+def hashtag_problems(text: str) -> list[str]:
+    tags = hashtags(text)
+    if len(tags) != HASHTAG_COUNT:
+        return [f"해시태그 {len(tags)}개 (기준 {HASHTAG_COUNT}개, 마지막 줄에 #단어 형식)"]
+    squashed = re.sub(r"\s", "", plain_text([title_line(text)] + body_lines(text))).lower()
+    missing = [t for t in tags if t.lower() not in squashed]
+    if missing:
+        return [f"본문에 없는 해시태그 {len(missing)}개: {', '.join(missing)}"]
+    return []
+
+
+def relative_date_problems(text: str) -> list[str]:
+    found = RELATIVE_DATE_RE.findall(plain_text([title_line(text)] + body_lines(text)))
+    if not found:
+        return []
+    shown = ", ".join(f"'{w}'" for w in dict.fromkeys(found))
+    return [f"상대 날짜 {len(found)}개: {shown} (절대 날짜로 쓴다)"]
+
+
 def source_items(text: str) -> list[str] | None:
     """Return the list items under "참고 출처", or None if the section is missing."""
     lines = text.splitlines()
