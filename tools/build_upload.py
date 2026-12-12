@@ -11,7 +11,9 @@ exits 1 when an image is missing or a marker is left.
 """
 import argparse
 import base64
+import functools
 import html
+import io
 import json
 import re
 import sys
