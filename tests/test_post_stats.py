@@ -152,7 +152,8 @@ def make_kw_post(title: str = "보금자리론 금리 4.2%, 신청 조건은?",
 
 
 def kw_problems(text: str, keywords: dict = KW) -> list[str]:
-    return stats(text, keywords)["problems"]
+    """Problems other than hashtags (the keyword posts use the shared tag line)."""
+    return [p for p in stats(text, keywords)["problems"] if "해시태그" not in p]
 
 
 def test_keyword_rules_pass():
