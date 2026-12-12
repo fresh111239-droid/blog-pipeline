@@ -2,8 +2,11 @@
 
 Usage: python tools/post_stats.py output/.../draft.md
 Body = lines after the title up to the "참고 출처" line, image lines removed.
-Checks body length (BODY_MIN..BODY_MAX), bold and ==highlight== usage, section count, and
-that every "참고 출처" item carries a markdown link to the original.
+Checks body length (BODY_MIN..BODY_MAX), bold and ==highlight== usage, section count,
+image count, that every "참고 출처" item carries a markdown link to the original,
+that the hashtag line has HASHTAG_COUNT tags that all appear in the title or body
+(spaces ignored), and that no relative date ("어제", "이번 주", "올해") is used
+(style-guide 0·5장).
 Prints one JSON object and exits 1 when a limit is broken, so the
 orchestrator can use it at gate F. A short body is fixed by adding
 research.md content, never by padding (style-guide 7-4).
