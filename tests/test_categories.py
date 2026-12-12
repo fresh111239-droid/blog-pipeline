@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from build_upload import CATEGORIES  # noqa: E402
+from build_upload import CATEGORIES, LEGACY_CATEGORIES, canonical_category  # noqa: E402
 
 COUNT_WORDS = {5: "다섯", 6: "여섯", 7: "일곱", 8: "여덟", 9: "아홉", 10: "열"}
 
