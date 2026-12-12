@@ -126,7 +126,8 @@ def watermark_problems(mark: dict | None, items: list[dict], height: int) -> lis
     return problems
 
 
-_TAG_NAMES = sorted({c for c in CATEGORIES} | {c.replace(" / ", "·") for c in CATEGORIES}, key=len, reverse=True)
+_ALL_NAMES = set(CATEGORIES) | set(LEGACY_CATEGORIES)  # 옛 이름 태그가 든 이미지도 다시 검사할 수 있게 둔다
+_TAG_NAMES = sorted(_ALL_NAMES | {c.replace(" / ", "·") for c in _ALL_NAMES}, key=len, reverse=True)
 CATEGORY_TAG_RE = re.compile(r"^(?:" + "|".join(re.escape(c) for c in _TAG_NAMES) + r")\s*·")
 SOURCE_LINE_RE = re.compile(r"^출처")
 
