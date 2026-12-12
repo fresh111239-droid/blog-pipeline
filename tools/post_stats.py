@@ -33,6 +33,12 @@ IMAGE_RE = re.compile(r"^\s*(?:!\[.*?\]\(.*?\)|\[IMAGE\s*:.*\])\s*$")
 SECTION_RE = re.compile(r"^(?:#{2,3}\s|▍)")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 HL_RE = re.compile(r"==(.+?)==")
+HASHTAG_COUNT = 10
+HASHTAG_LINE_RE = re.compile(r"^#[^\s#]+(?:\s+#[^\s#]+)*\s*$")
+# Relative dates change meaning after publishing. "내일배움카드" is a programme name.
+RELATIVE_DATE_RE = re.compile(
+    r"(?<![가-힣])(?:오늘|어제|그저께|그제|내일(?!배움)|모레|금주|올해|작년|내년|지난해"
+    r"|(?:이번|지난|다음)\s?(?:주|달)|지난\s\d{1,2}일)")
 
 
 def body_lines(text: str) -> list[str]:
