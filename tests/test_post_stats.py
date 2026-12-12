@@ -108,6 +108,15 @@ def test_hashtag_must_appear_in_text_ignoring_spaces():
     assert any("부동산투자" in p for p in stats(outside)["problems"])
 
 
+def test_hashtag_ignores_punctuation_and_allows_two_body_words():
+    hyphen = make_post(1800, tags=TAGS.replace("#만기", "#GMR001")).replace("만기", "GMR-001", 1)
+    assert stats(hyphen)["ok"], stats(hyphen)["problems"]
+    joined = make_post(1800, tags=TAGS.replace("#만기", "#금리조건"))
+    assert stats(joined)["ok"], stats(joined)["problems"]
+    ticker = make_post(1800, tags=TAGS.replace("#만기", "#PLTR"))
+    assert any("PLTR" in p for p in stats(ticker)["problems"])
+
+
 def test_relative_dates_fail():
     for word in ("어제", "이번 주", "지난달", "올해", "지난 4일", "내일"):
         post = make_post(1800).replace("가" * 20, f"{word} 발표가 있었다", 1)
