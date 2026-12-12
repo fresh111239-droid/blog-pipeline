@@ -104,3 +104,51 @@ def test_highlight_and_numbered_list_render(tmp_path):
     assert '<mark style="background-color:#E4F7BE;color:inherit">서울은 한 주 만에 하락으로 돌아섰다.</mark>' in tistory
     assert "① <b>서울</b>: -0.01%였다." in naver and "② <b>경기</b>: 0.02% 올랐다." in naver
     assert "<ol><li><strong>서울</strong>: -0.01%였다.</li><li><strong>경기</strong>" in tistory
+
+
+def test_build_reports_its_own_checks(tmp_path):
+    report = build(make_post(tmp_path), "부동산")
+    assert report["ok"], report["problems"]
+    assert report["checks"] == {"naver_imgs": 1, "tistory_imgs": 2, "leftovers": []}
+
+
+GOOD_IMG = '<img src="data:image/png;base64,AAAA==">'
+
+
+def page(body: str) -> str:
+    return f'<html><div id="body">{body}</div></div><script></script></html>'
+
+
+def test_verify_pages_catches_problems():
+    ok_naver = page(f"<p>본문</p>{GOOD_IMG}")
+    ok_tistory = page(f"<figure>{GOOD_IMG}</figure><p>본문</p>{GOOD_IMG}")
+    problems, checks = verify_pages(ok_naver, ok_tistory, body_images=1, has_thumb=True, title="제목")
+    assert problems == [] and checks["leftovers"] == []
+
+    bad_naver = page(f'<p class="x">**굵게** ==형광== [IMAGE : 표]</p><h2>소제목</h2>{GOOD_IMG}{GOOD_IMG}')
+    bad_tistory = page("<h1>제목</h1><p>#태그 #태그2</p>")
+    problems, checks = verify_pages(bad_naver, bad_tistory, body_images=1, has_thumb=True, title="제목")
+    text = " ".join(problems)
+    for needle in ("네이버 <img 2개", "티스토리 <img 0개", "class=", "<h", "**", "==", "[IMAGE :", "<h1", "해시태그"):
+        assert needle in text, needle
+
+
+def test_verify_ignores_base64_padding():
+    naver = page('<img src="data:image/png;base64,QUJD**==">')
+    tistory = page('<img src="data:image/png;base64,QUJD">' * 2)
+    problems, _ = verify_pages(naver, tistory, body_images=1, has_thumb=True, title="t")
+    assert problems == []
+
+
+def test_large_image_is_embedded_as_jpeg(tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    folder = make_post(tmp_path)
+    noise = image.frombytes("RGB", (900, 900), os.urandom(900 * 900 * 3))
+    noise.save(folder / "images/thumbnail.png")
+    assert (folder / "images/thumbnail.png").stat().st_size > 1_000_000
+    report = build(folder, "부동산")
+    assert report["ok"], report["problems"]
+    tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8")
+    assert tistory.count("data:image/jpeg;base64,") == 1
+    assert report["jpeg_images"] == ["images/thumbnail.png"]
+    assert (folder / "images/thumbnail.png").stat().st_size > 1_000_000  # 원본 PNG는 그대로 둔다
