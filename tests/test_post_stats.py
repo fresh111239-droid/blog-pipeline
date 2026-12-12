@@ -7,18 +7,20 @@ from post_stats import stats  # noqa: E402
 
 
 LINKED_SOURCE = "- [기관, 자료명 (2026년 12월 9일)](https://example.go.kr/a)"
+TAG_WORDS = ["금리", "대출", "주택금융공사", "보금자리론", "신청", "조건", "한도", "소득", "만기", "중도상환"]
+TAGS = " ".join(f"#{w}" for w in TAG_WORDS)
 
 
 def make_post(body_chars: int, bolds: int = 0, sections: int = 3,
-              source: str = LINKED_SOURCE) -> str:
-    parts = ["# 제목", ""]
+              source: str = LINKED_SOURCE, tags: str = TAGS) -> str:
+    parts = ["# " + " ".join(TAG_WORDS), ""]
     per_section = body_chars // sections
     for i in range(sections):
         parts.append(f"## ▍{i + 1}. 소제목")
         parts.append("가" * per_section)
     for _ in range(bolds):
         parts.append("**12.3%**")
-    parts += ["![이미지](./images/body-1.png)", "", "참고 출처", source + "나" * 500]
+    parts += ["![이미지](./images/body-1.png)", "", "참고 출처", source + "나" * 500, "", tags]
     return "\n".join(parts)
 
 
