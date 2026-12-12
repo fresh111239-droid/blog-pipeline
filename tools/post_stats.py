@@ -84,8 +84,8 @@ def hashtag_problems(text: str) -> list[str]:
     tags = hashtags(text)
     if len(tags) != HASHTAG_COUNT:
         return [f"해시태그 {len(tags)}개 (기준 {HASHTAG_COUNT}개, 마지막 줄에 #단어 형식)"]
-    squashed = re.sub(r"\s", "", plain_text([title_line(text)] + body_lines(text))).lower()
-    missing = [t for t in tags if t.lower() not in squashed]
+    squashed = squash(plain_text([title_line(text)] + body_lines(text)))
+    missing = [t for t in tags if not tag_in_text(squash(t), squashed)]
     if missing:
         return [f"본문에 없는 해시태그 {len(missing)}개: {', '.join(missing)}"]
     return []
