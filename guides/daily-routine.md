@@ -143,7 +143,7 @@ output/[YYYY-MM-DD]/
 1. Drive output 폴더(ID `1YpiuHp-PqO73fs4PWs0cdwMTqVGoN5Tu`, 사용자가 만들어 둔 폴더)를 ID로 바로 쓴다. 이 폴더를 새로 만들거나 이름으로 찾지 않는다. 그 안에 `[YYYY-MM-DD]` 폴더를 만들고 생성된 산출물에 해당하는 `최우선 글감`, 주제별 폴더, 해당하는 경우에만 `오늘의 경제뉴스` 폴더를 만든다. 같은 이름 폴더가 이미 있으면 새로 만들지 않고 그 폴더를 쓴다.
 2. 텍스트 파일(.md, .html)은 `textContent`로, `disableConversionToGoogleType: true`로 올린다. Google 문서로 바뀌지 않게 한다.
 3. PNG는 `base64Content`로 올린다. 파일 참조(`sha256:<해시>:<절대경로>`)가 받아들여지면 그것을 쓰고, 거부되면 `base64 -w0`로 만든 값을 넣는다. `contentMimeType`은 `image/png`. PNG에도 반드시 `disableConversionToGoogleType: true`를 넣는다(빠지면 Google 문서로 바뀐다). 올린 뒤 응답의 `mimeType`이 `image/png`이고 `fileSize`가 로컬과 같은지 확인한다.
-4. 두 업로드 파일(`네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`)은 이미지가 들어 있어 1MB 안팎이다. PNG처럼 `base64Content`에 파일 참조를 넣고 `contentMimeType`은 `text/html`, `disableConversionToGoogleType: true`로 올린다. 올린 뒤 `fileSize`가 로컬과 같은지 확인한다.
+4. 두 업로드 파일(`네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`)은 이미지가 들어 있어 1~5MB다(이미지 수와 대표 이미지 크기에 따라 다르다). PNG처럼 `base64Content`에 파일 참조를 넣고 `contentMimeType`은 `text/html`, `disableConversionToGoogleType: true`로 올린다. 올린 뒤 `fileSize`가 로컬과 같은지 확인한다.
 5. 올리지 않는 것: `src/`의 캡처 스크립트, `node_modules`, 임시 파일. `images/src/*.html`과 카드 `src/*.html`은 검수 근거이므로 올린다.
 6. 업로드가 실패하면 같은 파일을 1번 더 시도하고, 그래도 실패하면 보고.md의 "업로드 실패" 목록에 적는다.
 
