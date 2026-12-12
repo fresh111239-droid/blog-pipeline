@@ -245,6 +245,10 @@ def stats(text: str, keywords: dict | None = None) -> dict:
     problems += source_problems(text)
     problems += hashtag_problems(text)
     problems += relative_date_problems(text)
+    if keywords is not None:
+        kw_problems, kw_notes = keyword_problems(text, keywords)
+        problems += kw_problems
+        notes += kw_notes
     return {"images": images, "hashtags": len(hashtags(text)), "body_chars": chars, "bold_count": len(bolds), "highlight_count": len(highlights), "sections": sections,
             "ok": not problems, "problems": problems, "notes": notes}
 
