@@ -1,7 +1,12 @@
 """Capture blog images and check them against guides/image-guide.md 6-4.
 
-Usage: python tools/check_images.py images/src/*.html --out images
+Usage: python tools/check_images.py "output/.../images/src/*.html"
+The glob is expanded here (PowerShell does not expand it). PNGs go to the
+folder above src/ (images/) unless --out says otherwise; --out must stay inside
+the post folder, which catches Git Bash paths like /c/Users that Windows
+Python turns into C:\\c\\Users.
 thumbnail.html is captured at 1080x1080, every other file at 1080x1350.
+Body images must show a category tag ("AI · ...") and a source line ("출처 ...").
 For each file: wait for Pretendard, check the page fits the frame, check
 that every visible text run and every element marked data-content stays
 inside the 72px margin, that no text is smaller than 28px, and that the
