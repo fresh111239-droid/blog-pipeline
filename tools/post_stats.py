@@ -7,6 +7,11 @@ image count, that every "참고 출처" item carries a markdown link to the orig
 that the hashtag line has HASHTAG_COUNT tags that all appear in the title or body
 (spaces ignored), and that no relative date ("어제", "이번 주", "올해") is used
 (style-guide 0·5장).
+Keyword map: keywords.json next to the draft (main + 2~3 subs chosen from
+autocomplete, tools/keyword_suggest.py). The main keyword must open the title
+(first 10 chars, once), appear in the intro and 3~9 times in the body; each sub
+must appear and at least one 소제목 must carry the main or a sub keyword.
+A missing keywords.json is a problem.
 Prints one JSON object and exits 1 when a limit is broken, so the
 orchestrator can use it at gate F. A short body is fixed by adding
 research.md content, never by padding (style-guide 7-4).
