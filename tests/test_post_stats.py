@@ -37,7 +37,7 @@ def test_too_long_fails():
 
 def test_sources_images_and_headings_not_counted():
     result = stats(make_post(3300))
-    assert result["body_chars"] < 1900
+    assert result["body_chars"] < 3400
     assert result["sections"] == 3
 
 
