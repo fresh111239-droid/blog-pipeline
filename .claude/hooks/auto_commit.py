@@ -47,9 +47,28 @@ def main() -> None:
     if commit.returncode != 0:
         print(f"auto-commit failed: {commit.stderr.strip()}", file=sys.stderr)
         return
+    push_with_retry(repo)
+
+
+def push_with_retry(repo: str) -> bool:
+    """Push; if the remote moved (cloud run, Actions), rebase once and push again.
+
+    On a rebase conflict the rebase is aborted so the working tree stays as it was,
+    and the commit waits locally for a manual pull. Returns True when pushed.
+    """
+    if run_git(repo, "push", "-q").returncode == 0:
+        return True
+    rebase = run_git(repo, "pull", "-q", "--rebase", "--autostash")
+    if rebase.returncode != 0:
+        run_git(repo, "rebase", "--abort")
+        print(f"auto-push failed: remote changed and rebase conflicted: {rebase.stderr.strip()}",
+              file=sys.stderr)
+        return False
     push = run_git(repo, "push", "-q")
     if push.returncode != 0:
-        print(f"auto-push failed: {push.stderr.strip()}", file=sys.stderr)
+        print(f"auto-push failed after rebase: {push.stderr.strip()}", file=sys.stderr)
+        return False
+    return True
 
 
 if __name__ == "__main__":
