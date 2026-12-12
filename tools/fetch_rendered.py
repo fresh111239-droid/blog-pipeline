@@ -15,11 +15,15 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 PREINSTALLED_CHROMIUM = Path("/opt/pw-browsers/chromium")
 DATA_TYPES = ("xhr", "fetch")
 SECOND_LEVEL = ("go", "co", "or", "ac", "re", "ne", "pe", "mil")
 NAV_TIMEOUT_MS = 40000
 SETTLE_MS = 2000
+FALLBACK_TIMEOUT_MS = 15000
+FALLBACK_SETTLE_MS = 3000
 MAX_BODY_CHARS = 6000
 MAX_RESPONSES = 20
 
@@ -74,7 +78,13 @@ def read_page(page, url: str, grep: str | None, max_chars: int) -> dict:
 
     page.on("response", on_response)
     try:
-        page.goto(url, wait_until="networkidle", timeout=NAV_TIMEOUT_MS)
+        try:
+            page.goto(url, wait_until="networkidle", timeout=NAV_TIMEOUT_MS)
+        except PlaywrightTimeoutError:
+            # 광고·분석 스크립트가 계속 요청을 보내 networkidle에 닿지 않는 페이지(예: 닌텐도 코리아).
+            # 문서 자체는 열렸으면 그 상태로 읽는다.
+            page.wait_for_load_state("domcontentloaded", timeout=FALLBACK_TIMEOUT_MS)
+            page.wait_for_timeout(FALLBACK_SETTLE_MS)
         page.wait_for_timeout(SETTLE_MS)
         text = normalize_text(page.inner_text("body"))
     except Exception as exc:  # noqa: BLE001 - 페이지마다 실패 이유를 그대로 보고한다
