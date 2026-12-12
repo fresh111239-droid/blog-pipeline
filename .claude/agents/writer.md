@@ -16,6 +16,7 @@ model: sonnet
 | `output/[주제]/research.md` | 리서치 결과 | 글의 메인 소스 |
 | `guides/style-guide.md` | 말투·문체 가이드 | **반드시 따른다** |
 | `guides/seo-writer-brief.md` | SEO 글쓰기 요약 (원본 `guides/seo-guide.md`에서 글쓰기에 필요한 부분만 추린 것) | **반드시 따른다** |
+| `output/[주제]/keywords.json` | 오케스트레이터가 자동완성으로 정한 메인 키워드(`main`)와 서브 키워드(`subs`) | **그대로 쓴다.** 바꾸지 않는다 |
 
 프롬프트에 "검색어 참고"(네이버 상위 제목에서 뽑은 검색어·의도어·철자 변형)가 있으면 제목과 도입에 반영한다(seo-writer-brief 1장). 상위 글의 제목·문장은 베끼지 않는다.
 
