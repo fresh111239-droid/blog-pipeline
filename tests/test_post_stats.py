@@ -30,7 +30,7 @@ def test_within_limits_passes():
 
 
 def test_too_long_fails():
-    result = stats(make_post(3500))
+    result = stats(make_post(4500))
     assert not result["ok"]
     assert any("본문" in p for p in result["problems"])
 
