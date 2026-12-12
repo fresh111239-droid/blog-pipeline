@@ -193,6 +193,7 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
                   and it["left"] >= mark["left"] - 1 and it["right"] <= mark["right"] + 1
                   and it["top"] >= mark["top"] - 1 and it["bottom"] <= mark["bottom"] + 1)]
         problems += watermark_problems(mark, others, height)
+        problems += meta_problems(items, is_thumbnail=html.stem == "thumbnail")
         png = out_dir / f"{html.stem}.png"
         page.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": WIDTH, "height": height})
     finally:
