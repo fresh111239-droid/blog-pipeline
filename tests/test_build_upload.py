@@ -4,7 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from build_upload import NAVER_FILE, TISTORY_FILE, build, parse  # noqa: E402
+import pytest  # noqa: E402
+
+from build_upload import NAVER_FILE, TISTORY_FILE, build, parse, verify_pages  # noqa: E402
 
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
