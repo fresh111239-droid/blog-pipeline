@@ -81,9 +81,12 @@ def test_highlight_markers_not_counted_and_limits():
     assert any("형광펜" in p for p in stats(too_long)["problems"])
 
 
-def test_2500_chars_passes_after_limit_raised():
-    result = stats(make_post(2500))
-    assert result["ok"], result["problems"]
+def test_minimum_is_3000_chars():
+    # 2026-12-12 사용자 결정: 본문 3,000자 이상(상한 4,000자)
+    short = stats(make_post(2700))
+    assert any("3000" in p for p in short["problems"])
+    assert stats(make_post(3000))["ok"], stats(make_post(3000))["problems"]
+    assert stats(make_post(3900))["ok"], stats(make_post(3900))["problems"]
 
 
 def test_more_than_ten_images_fails():
