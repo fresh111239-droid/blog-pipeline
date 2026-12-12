@@ -126,6 +126,47 @@ def watermark_problems(mark: dict | None, items: list[dict], height: int) -> lis
     return problems
 
 
+_TAG_NAMES = sorted({c for c in CATEGORIES} | {c.replace(" / ", "·") for c in CATEGORIES}, key=len, reverse=True)
+CATEGORY_TAG_RE = re.compile(r"^(?:" + "|".join(re.escape(c) for c in _TAG_NAMES) + r")\s*·")
+SOURCE_LINE_RE = re.compile(r"^출처")
+
+
+def meta_problems(items: list[dict], is_thumbnail: bool) -> list[str]:
+    """Body images are cut into short-form scenes, so each one carries its category tag
+    and a source line (image-guide 6장)."""
+    if is_thumbnail:
+        return []
+    labels = [it["label"] for it in items if it.get("font") is not None]
+    problems = []
+    if not any(CATEGORY_TAG_RE.match(text) for text in labels):
+        problems.append("카테고리 태그 없음: 맨 위에 '카테고리 · 섹션 이름'(예: 'AI · 요금제')을 넣는다")
+    if not any(SOURCE_LINE_RE.match(text) for text in labels):
+        problems.append("출처 줄 없음: 맨 아래에 '출처 기관명 (YYYY-MM-DD)'를 넣는다")
+    return problems
+
+
+def expand_html_args(args: list[str]) -> list[Path]:
+    """Expand *.html here, because PowerShell passes the pattern through unexpanded."""
+    paths: list[Path] = []
+    for arg in args:
+        matches = sorted(glob.glob(arg)) if glob.has_magic(arg) else [arg]
+        paths += [Path(m) for m in matches]
+    return paths
+
+
+def resolve_out(htmls: list[Path], out: Path | None) -> Path:
+    """Default: the folder above src/. A given --out must stay inside the post folder."""
+    first = htmls[0].resolve()
+    images = first.parent.parent if first.parent.name == "src" else first.parent
+    if out is None:
+        return images
+    target = out.resolve()
+    post = images.parent
+    if target != post and post not in target.parents:
+        raise ValueError(f"--out {target}가 글 폴더({post}) 밖이다. Windows 경로(C:/Users/...)나 상대 경로를 쓴다")
+    return target
+
+
 def launch(playwright):
     if PREINSTALLED_CHROMIUM.exists():
         return playwright.chromium.launch(executable_path=str(PREINSTALLED_CHROMIUM))
