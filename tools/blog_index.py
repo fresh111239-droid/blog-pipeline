@@ -1,0 +1,193 @@
+"""Index of our own published Naver posts, used to link related earlier posts at the end of a new one.
+
+Usage:
+  python tools/blog_index.py refresh                       # read both blogs' RSS into data/post-index.json
+  python tools/blog_index.py related KEYWORDS_JSON --category 게임 [--title "초안 제목"] [--limit 2]
+
+`related` picks earlier posts of the SAME blog (moneyindex or 그게 좀 궁금해서, chosen by category) that
+share at least two words with the new post's keywords, writes them to keywords.json as
+`related: [{"title", "url"}]` and prints them. The writer then adds the "이전 글도 보고 가세요" lines
+(style-guide 8-4-1) and post_stats checks that every listed link is in the draft.
+If the RSS cannot be read and there is no cache, `related` is empty and the post goes without links.
+"""
+import argparse
+import html
+import json
+import re
+import sys
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from build_upload import CATEGORIES, canonical_category  # noqa: E402
+from term_analysis import known_stems, squash, tokenize  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / "data" / "post-index.json"
+ECONOMY = CATEGORIES[:5]  # 국내경제, 해외경제, 암호화폐, 부동산, 대출 / 정책
+BLOGS = {
+    "moneyindex": "econote-333",
+    "그게 좀 궁금해서": "justcurious333",
+}
+UA = "Mozilla/5.0 (compatible; blog-pipeline related-post index)"
+MIN_SHARED = 2
+CONTAINS_MIN = 3  # "넥쏘수소" matches "수소" only when the shorter word has at least 3 characters... see matches()
+
+
+def blog_for(category: str) -> str:
+    """Economy categories live on moneyindex, everything else on 그게 좀 궁금해서."""
+    return "moneyindex" if canonical_category(category) in ECONOMY else "그게 좀 궁금해서"
+
+
+def post_url(guid: str) -> str:
+    match = re.search(r"blog\.naver\.com/([^/?#]+)/(\d+)", guid)
+    return f"https://blog.naver.com/{match.group(1)}/{match.group(2)}" if match else guid.split("?")[0]
+
+
+def plain(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def parse_rss(xml: str) -> list[dict]:
+    """Posts of a Naver blog RSS feed, newest first as the feed lists them."""
+    posts = []
+    for item in ET.fromstring(xml).iter("item"):
+        def field(name: str) -> str:
+            node = item.find(name)
+            return (node.text or "").strip() if node is not None else ""
+
+        published = field("pubDate")
+        try:
+            published = parsedate_to_datetime(published).isoformat()
+        except (TypeError, ValueError):
+            pass
+        posts.append({
+            "title": field("title"),
+            "url": post_url(field("guid") or field("link")),
+            "category": field("category"),
+            "tags": [t.strip() for t in field("tag").split(",") if t.strip()],
+            "published": published,
+            "summary": plain(field("description"))[:200],
+        })
+    return posts
+
+
+def fetch_rss(blog_id: str) -> list[dict]:
+    request = urllib.request.Request(f"https://rss.blog.naver.com/{blog_id}.xml", headers={"User-Agent": UA})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return parse_rss(response.read().decode("utf-8", "replace"))
+
+
+def load_cache(path: Path = CACHE) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"fetched": None, "blogs": {}}
+
+
+def refresh(path: Path = CACHE, fetch=fetch_rss) -> dict:
+    """Read every blog's feed; a blog whose feed fails keeps its cached posts."""
+    old = load_cache(path)
+    kst = timezone(timedelta(hours=9))
+    index = {"fetched": datetime.now(kst).strftime("%Y-%m-%d %H:%M KST"), "blogs": {}, "errors": {}}
+    for name, blog_id in BLOGS.items():
+        try:
+            posts = fetch(blog_id)
+        except Exception as exc:  # noqa: BLE001  (network, XML: fall back to the cache)
+            index["errors"][name] = str(exc)
+            posts = old.get("blogs", {}).get(name, {}).get("posts", [])
+        index["blogs"][name] = {"id": blog_id, "posts": posts}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    return index
+
+
+def matches(a: str, b: str) -> bool:
+    """Same word, or one contains the other (spacing and case ignored; short words must match fully)."""
+    a, b = squash(a), squash(b)
+    if a == b:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= CONTAINS_MIN and short in long_
+
+
+def post_terms(post: dict) -> list[str]:
+    texts = [post["title"]] + post.get("tags", [])
+    known = known_stems(texts)
+    return list(dict.fromkeys(t for text in texts for t in tokenize(text, known)))
+
+
+def shared_terms(wanted: list[str], post: dict) -> list[str]:
+    have = post_terms(post)
+    return [w for w in wanted if any(matches(w, h) for h in have)]
+
+
+def related_posts(posts: list[dict], words: list[str], category: str = "", exclude: tuple = (),
+                  limit: int = 2) -> list[dict]:
+    """Earlier posts sharing at least MIN_SHARED words with `words`, best match first (ties: newest)."""
+    known = known_stems(words)
+    wanted = list(dict.fromkeys(t for w in words for t in tokenize(w, known)))
+    scored = []
+    for post in posts:
+        if post["url"] in exclude:
+            continue
+        shared = shared_terms(wanted, post)
+        if len(shared) >= MIN_SHARED:
+            bonus = 1 if category and post.get("category") == canonical_category(category) else 0
+            scored.append((len(shared) + bonus, post["published"], post, shared))
+    scored.sort(key=lambda s: (s[0], s[1]), reverse=True)
+    return [{"title": p["title"], "url": p["url"], "shared": shared} for _, _, p, shared in scored[:limit]]
+
+
+def cmd_related(args) -> int:
+    path = Path(args.keywords)
+    try:
+        keywords = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"cannot read {path}: {exc}", file=sys.stderr)
+        return 2
+    index = refresh()
+    blog = blog_for(args.category)
+    posts = index["blogs"][blog]["posts"]
+    words = [keywords.get("main", "")] + list(keywords.get("subs", [])) + list(keywords.get("common", []))
+    if args.title:
+        words.append(args.title)
+    found = related_posts(posts, [w for w in words if w], args.category, limit=args.limit)
+    keywords["related"] = [{"title": f["title"], "url": f["url"]} for f in found]
+    path.write_text(json.dumps(keywords, ensure_ascii=False, indent=1), encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(f"블로그: {blog} (글 {len(posts)}개, 조회 {index['fetched']})", *(f"오류: {e}" for e in index["errors"].values()))
+    for f in found:
+        print(f"- {f['title']}\n  {f['url']}  (겹친 말: {', '.join(f['shared'])})")
+    if not found:
+        print("관련 글 없음: 글에 관련 글 줄을 넣지 않는다")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("refresh")
+    related = sub.add_parser("related")
+    related.add_argument("keywords", help="keywords.json of the new post")
+    related.add_argument("--category", required=True)
+    related.add_argument("--title", default="")
+    related.add_argument("--limit", type=int, default=2)
+    args = parser.parse_args()
+    if args.command == "refresh":
+        sys.stdout.reconfigure(encoding="utf-8")
+        index = refresh()
+        for name, blog in index["blogs"].items():
+            print(f"{name}: 글 {len(blog['posts'])}개")
+        for name, err in index["errors"].items():
+            print(f"{name} 오류: {err}")
+        return 0
+    return cmd_related(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
