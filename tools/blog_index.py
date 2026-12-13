@@ -35,7 +35,7 @@ BLOGS = {
 }
 UA = "Mozilla/5.0 (compatible; blog-pipeline related-post index)"
 MIN_SHARED = 2
-CONTAINS_MIN = 3  # "넥쏘수소" matches "수소" only when the shorter word has at least 3 characters... see matches()
+CONTAINS_MIN = 3  # one word may sit inside another ("수소" in "수소차") only if it has 3+ characters
 
 
 def blog_for(category: str) -> str:

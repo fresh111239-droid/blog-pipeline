@@ -76,17 +76,23 @@ def parse_brief(text: str, links: list[list[str]]) -> dict:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     if lines and lines[0] == "AI 브리핑":
         lines = lines[1:]
-    cut = next((i for i, ln in enumerate(lines) if SOURCES_LINE_RE.match(ln)), len(lines))
+    # The answer ends at the source list or at the first inline link/ad card ("새 창 열림").
+    cut = next((i for i, ln in enumerate(lines) if SOURCES_LINE_RE.match(ln) or ln == "새 창 열림"), len(lines))
     answer = [ln for ln in drop_source_chips(lines[:cut]) if ln not in UI_NOISE]
     headline = answer[0] if answer else ""
     headings = [ln for ln in answer[1:] if is_heading(ln)]
-    sources = [s for s in (parse_source(t, h) for t, h in links) if s and not h_is_self(s)]
+    sources = unique_sources(parse_source(t, h) for t, h in links if "ader.naver.com" not in h)
     return {"headline": headline, "headings": headings, "body": [ln for ln in answer[1:] if ln not in headings],
             "sources": sources}
 
 
-def h_is_self(source: dict) -> bool:
-    return source["url"].startswith("https://search.naver.com/")
+def unique_sources(candidates) -> list[dict]:
+    """Keep each cited page once; drop the search page's own "#" links."""
+    seen: dict[str, dict] = {}
+    for source in candidates:
+        if source and not source["url"].startswith("https://search.naver.com/"):
+            seen.setdefault(source["url"], source)
+    return list(seen.values())
 
 
 def read_brief(page, query: str) -> dict | None:

@@ -62,3 +62,27 @@ def test_analyse_with_no_brief_still_gives_title_terms():
 def test_analyse_brief_terms_come_from_headings_not_the_query():
     result = analyse("넥쏘 주행거리", parse_brief(NEXO_TEXT, NEXO_LINKS), [])
     assert result["brief_terms"] == ["정보", "차이", "원인", "구매", "참고사항"]
+
+
+# 2026-12-13, query "더스크블러드 출시일": ad cards sit inside the box and must not become headings.
+DUSK_TEXT = (
+    "AI 브리핑\n더스크블러드의 구체적인 출시일은 아직 공개되지 않았습니다.\n경향게임스\n+2\n"
+    "출시 일정 및 연기 사유\n프롬소프트웨어는 2027년으로 변경한다고 발표했습니다.\n경향게임스\n+3\n"
+    "게임 정보\n새 창 열림\n디스이즈게임\n새 창 열림\n"
+    "더스크블러드를 즐기기 위한 닌텐도 스위치2 기기를 찾고 계신가요?\nCJ온스타일\n"
+    "CJ온스타일에서 온 가족이 함께 즐기는 닌텐도 스위치2를 구매해보세요.\n새 창 열림\n"
+    "출처 1건 전체보기\n경향게임스\nnews\n프롬소프트웨어 '더스크블러드', 2027년으로 출시 연기\n새 창 열림")
+DUSK_LINKS = [
+    ["디스이즈게임\n새 창 열림", "http://blog.naver.com/thisisgame/223825428323"],
+    ["디스이즈게임\n새 창 열림", "http://blog.naver.com/thisisgame/223825428323"],
+    ["CJ온스타일\nCJ온스타일에서 온 가족이 즐기는 스위치2를 구매해보세요.\n새 창 열림", "https://ader.naver.com/v1/abc"],
+    ["경향게임스\nnews\n프롬소프트웨어 '더스크블러드', 2027년으로 출시 연기\n새 창 열림", "https://www.khgames.co.kr/news/articleView.html?idxno=309851"],
+]
+
+
+def test_ad_cards_are_not_headings_or_sources():
+    brief = parse_brief(DUSK_TEXT, DUSK_LINKS)
+    assert brief["headings"] == ["출시 일정 및 연기 사유", "게임 정보"]
+    urls = [s["url"] for s in brief["sources"]]
+    assert not any("ader.naver.com" in u for u in urls)
+    assert len(urls) == len(set(urls))            # the same blog post listed twice counts once

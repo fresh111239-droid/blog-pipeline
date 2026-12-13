@@ -14,11 +14,21 @@ TITLES = [
 
 
 def test_particles_are_stripped_only_when_a_stem_remains():
-    assert strip_particle("기록이") == "기록"
+    assert strip_particle("기록이", {"기록"}) == "기록"      # weak particle: the stem was seen alone
+    assert strip_particle("기록이") == "기록이"
     assert strip_particle("주행거리는") == "주행거리"
     assert strip_particle("차이") == "차이"      # two letters: not a particle case
     assert strip_particle("넥쏘") == "넥쏘"
     assert strip_particle("720km") == "720km"
+
+
+def test_nouns_that_end_like_particles_are_kept():
+    terms = dict(common_terms(["닌텐도 스위치2 가격", "닌텐도 더스크블러드", "닌텐도 한정판 본체"], min_docs=3))
+    assert terms == {"닌텐도": 3}
+
+
+def test_numbers_with_thousand_separators_stay_whole():
+    assert "1468.95km" in tokenize("한 번에 1,468.95km 달렸다")
 
 
 def test_tokenize_drops_numbers_and_one_letter_words():

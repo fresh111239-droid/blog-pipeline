@@ -37,6 +37,8 @@ KEYWORD_USES_MIN = 3
 KEYWORD_USES_MAX = 9
 SUBS_MIN = 2
 SUBS_MAX = 3
+# seo-guide 4-4: words top blogs share (`common`), words the AI 브리핑 uses (`brief`), earlier posts to link (`related`).
+RELATED_MAX = 2
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
 SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
@@ -183,13 +185,59 @@ def placement_problems(text: str, main: str, subs: list[str]) -> list[str]:
     return problems
 
 
+def term_list_problems(keywords: dict, key: str) -> list[str]:
+    value = keywords.get(key)
+    if value is None or (isinstance(value, list) and all(isinstance(w, str) and w.strip() for w in value)):
+        return []
+    return [f"keywords.json의 {key}는 단어 목록이다"]
+
+
+def related_format_problems(keywords: dict) -> list[str]:
+    value = keywords.get("related")
+    if value is None:
+        return []
+    ok = isinstance(value, list) and all(
+        isinstance(r, dict) and str(r.get("url", "")).startswith("https://") and r.get("title") for r in value)
+    if not ok:
+        return ["keywords.json의 related는 {title, url} 목록이다"]
+    if len(value) > RELATED_MAX:
+        return [f"관련 글 {len(value)}개 (최대 {RELATED_MAX}개)"]
+    return []
+
+
+def intel_problems(text: str, keywords: dict) -> list[str]:
+    """seo-guide 4-4: AI 브리핑 words, top-blog common words and earlier-post links must be in the draft."""
+    problems = (term_list_problems(keywords, "common") + term_list_problems(keywords, "brief")
+                + related_format_problems(keywords))
+    if problems:
+        return problems
+    body = body_lines(text)
+    plain = plain_text([title_line(text)] + body)
+    heads = plain_text([line for line in body if SECTION_RE.match(line)])
+    missing = [w for w in keywords.get("common") or [] if not keyword_re(w).search(plain)]
+    if missing:
+        problems.append(f"본문에 없는 상위 글 공통어: {', '.join(missing)}")
+    brief = keywords.get("brief") or []
+    absent = [w for w in brief if not keyword_re(w).search(plain)]
+    if absent:
+        problems.append(f"본문에 없는 AI 브리핑 단어: {', '.join(absent)}")
+    elif brief and not any(keyword_re(w).search(heads) for w in brief):
+        problems.append("AI 브리핑 단어가 들어간 소제목이 하나도 없다")
+    body_text = "\n".join(body)
+    lost = [r["url"] for r in keywords.get("related") or [] if f"]({r['url']})" not in body_text]
+    if lost:
+        problems.append(f"본문에 없는 관련 글 링크: {', '.join(lost)} (\"이전 글도 보고 가세요\" 줄, style-guide 8-4-1)")
+    return problems
+
+
 def keyword_problems(text: str, keywords: dict) -> tuple[list[str], list[str]]:
     """seo-guide 2-2·4-2: keyword map from keywords.json, checked against title and body."""
     problems = keyword_format_problems(keywords)
     if problems:
         return problems, []
     problems, notes = suggestion_problems(keywords)
-    return problems + placement_problems(text, keywords["main"], keywords["subs"]), notes
+    problems += placement_problems(text, keywords["main"], keywords["subs"])
+    return problems + intel_problems(text, keywords), notes
 
 
 def load_keywords(draft: Path) -> tuple[dict | None, list[str]]:

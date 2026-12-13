@@ -226,3 +226,46 @@ def test_ten_images_passes():
         "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 11)) + "\n참고 출처", 1)
     result = stats(post)
     assert result["images"] == 10 and result["ok"], result["problems"]
+
+
+# --- 2026-12-13: AI 브리핑·상위 글 공통어·관련 글 (keywords.json: brief, common, related) ---
+RELATED = [{"title": "보금자리론 금리 비교 정리", "url": "https://blog.naver.com/econote-333/224500000001"}]
+
+
+def with_related(post: str, items: list[dict] = RELATED) -> str:
+    lines = [f"이전 글도 보고 가세요: [{i['title']}]({i['url']})" for i in items]
+    return post.replace("\n참고 출처", "\n" + "\n".join(lines) + "\n\n참고 출처", 1)
+
+
+def test_extra_keyword_lists_are_optional():
+    assert kw_problems(make_kw_post()) == []
+
+
+def test_common_terms_must_be_in_the_body():
+    kw = {**KW, "common": ["가나다"]}
+    assert any("공통어" in p and "가나다" in p for p in kw_problems(make_kw_post(), kw))
+    post = make_kw_post().replace("가" * 30, "가나다 " + "가" * 27, 1)
+    assert not any("공통어" in p for p in kw_problems(post, kw))
+
+
+def test_brief_terms_must_be_in_body_and_in_a_heading():
+    kw = {**KW, "brief": ["소득 기준"]}
+    assert not any("브리핑" in p for p in kw_problems(make_kw_post(), kw))
+    kw_missing = {**KW, "brief": ["없는말"]}
+    assert any("브리핑" in p and "없는말" in p for p in kw_problems(make_kw_post(), kw_missing))
+    heads_without = make_kw_post(heads=("신청은 어디서 하나", "대상은", "만기는"))
+    only_body = {**KW, "brief": ["보금자리론은 금리"]}      # appears in the body text, never in a heading
+    assert any("소제목" in p and "브리핑" in p for p in kw_problems(heads_without, only_body))
+
+
+def test_related_links_must_be_in_the_draft():
+    kw = {**KW, "related": RELATED}
+    assert any("관련 글" in p for p in kw_problems(make_kw_post(), kw))
+    assert not any("관련 글" in p for p in kw_problems(with_related(make_kw_post()), kw))
+
+
+def test_related_list_format_and_limit():
+    bad = {**KW, "related": [{"title": "x"}]}
+    assert any("related" in p for p in kw_problems(make_kw_post(), bad))
+    many = [{"title": f"글 {i}", "url": f"https://blog.naver.com/econote-333/22450000000{i}"} for i in range(3)]
+    assert any("2개" in p for p in kw_problems(with_related(make_kw_post(), many), {**KW, "related": many}))
