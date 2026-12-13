@@ -1,0 +1,64 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+from naver_brief import analyse, parse_brief  # noqa: E402
+
+# Text and links as Naver rendered them on 2026-12-13 (query "넥쏘 주행거리").
+NEXO_TEXT = (
+    "AI 브리핑\n디 올 뉴 넥쏘의 국내 공인 1회 충전 주행가능거리는 최대 720km입니다.\n네온\n+2\n"
+    "주행거리 정보\n공인 주행거리: 720km (18인치 타이어 익스클루시브 트림 기준)\n"
+    "기네스 기록: 1,468.95km (일본 공공도로 주행 도전 결과)\n네온\n+2\n"
+    "주행거리 차이 원인\n기네스 기록은 연구진이 주행 데이터를 실시간 분석하고 달린 결과로, 기준으로 삼기에는 한계가 있습니다.\n네온\n+1\n"
+    "구매 시 참고사항\n수소충전소 위치와 운영시간 등을 함께 고려하는 것이 권장됩니다.\n네온\n+1\n"
+    "출처 5건 전체보기\n네온\n네이버 블로그\n넥쏘 기네스 기록 1,468.95km, 공인 주행거리 720km와 다른 이유\n새 창 열림\n"
+    "AI 답변으로 정확하지 않은 정보가 포함될 수 있어요.")
+NEXO_LINKS = [
+    ["네온\n네이버 블로그\n넥쏘 기네스 기록 1,468.95km, 공인 주행거리 720km와 다른 이유\n새 창 열림",
+     "https://blog.naver.com/techqio/224511900874"],
+    ["전자신문\nnews\n현대차 넥쏘, 한 번 충전으로 1469㎞ 주행…'기네스 신기록'\n새 창 열림",
+     "https://n.news.naver.com/mnews/article/030/0003494847?sid=103"],
+    ["제네시스 소식\n네이버 블로그\n내 글\n새 창 열림", "https://blog.naver.com/justcurious333/224514423515"],
+    ["x", "https://search.naver.com/search.naver?query=a#"],
+]
+
+
+def test_headline_and_headings_without_source_chips():
+    brief = parse_brief(NEXO_TEXT, NEXO_LINKS)
+    assert brief["headline"].startswith("디 올 뉴 넥쏘의 국내 공인")
+    assert brief["headings"] == ["주행거리 정보", "주행거리 차이 원인", "구매 시 참고사항"]
+    assert not any(line in ("네온", "+2", "+1") for line in brief["body"])
+
+
+def test_label_lines_with_colon_are_body_not_headings():
+    brief = parse_brief(NEXO_TEXT, NEXO_LINKS)
+    assert "공인 주행거리: 720km (18인치 타이어 익스클루시브 트림 기준)" in brief["body"]
+
+
+def test_sources_are_listed_and_own_posts_are_flagged():
+    sources = parse_brief(NEXO_TEXT, NEXO_LINKS)["sources"]
+    assert [s["kind"] for s in sources] == ["blog", "other", "blog"]   # the "#" self link is dropped
+    assert sources[0]["title"].startswith("넥쏘 기네스 기록")
+    assert sources[0]["url"] == "https://blog.naver.com/techqio/224511900874" and not sources[0]["own"]
+    assert sources[2]["own"] is True
+
+
+def test_folded_box_without_sources_still_parses():
+    text = "AI 브리핑\n더스크블러드는 2027년 3월 18일에 출시될 예정입니다.\n더스크블러드 출시일 및 주요 정보\n최대 8명이 참여한다.\n크위스\n+1\n펼쳐서 더보기"
+    brief = parse_brief(text, [])
+    assert brief["headline"].endswith("예정입니다.")
+    assert brief["headings"] == ["더스크블러드 출시일 및 주요 정보"]
+    assert brief["sources"] == []
+
+
+def test_analyse_with_no_brief_still_gives_title_terms():
+    titles = ["넥쏘 기네스 기록", "넥쏘 기네스 신기록 달성", "기네스 넥쏘 수소"]
+    result = analyse("넥쏘 주행거리", None, titles)
+    assert result["brief"] is None and result["brief_terms"] == []
+    assert result["common_terms"] == [["기네스", 3]]
+
+
+def test_analyse_brief_terms_come_from_headings_not_the_query():
+    result = analyse("넥쏘 주행거리", parse_brief(NEXO_TEXT, NEXO_LINKS), [])
+    assert result["brief_terms"] == ["정보", "차이", "원인", "구매", "참고사항"]
