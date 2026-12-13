@@ -31,6 +31,7 @@ SENTENCE_END = (".", "다", "요", "?", "!")
 HEADING_MAX_CHARS = 25
 HEADING_MAX_WORDS = 6
 UI_NOISE = {"새 창 열림", "펼쳐서 더보기", "전체보기", "네이버 블로그", "news"}
+CARD_LABELS = {"새 창 열림", "네이버 블로그", "news"}  # not part of a source's name or title
 
 BRIEF_JS = """()=>{
   const h=[...document.querySelectorAll('h2,h3,strong,span')].find(e=>e.children.length===0 && /^AI 브리핑$/.test(e.textContent.trim()));
@@ -53,12 +54,26 @@ def drop_source_chips(lines: list[str]) -> list[str]:
 
 
 def is_heading(line: str) -> bool:
-    return (not line.endswith(SENTENCE_END) and ":" not in line and len(line) <= HEADING_MAX_CHARS
-            and len(line.split()) <= HEADING_MAX_WORDS and line not in UI_NOISE)
+    return (not line.endswith(SENTENCE_END) and ":" not in line and "\t" not in line   # tab = table row
+            and len(line) <= HEADING_MAX_CHARS and len(line.split()) <= HEADING_MAX_WORDS
+            and len(re.findall(r"[가-힣A-Za-z0-9]", line)) >= 2 and line not in UI_NOISE)
+
+
+def source_names(lines: list[str]) -> set[str]:
+    """Site or blog names on the source cards ("VLSI Korea", "귀폭섭이"): the first line of each card."""
+    names, card = set(), []
+    for line in lines:
+        if line == "새 창 열림":
+            if len(card) >= 2:
+                names.add(card[0])
+            card = []
+        else:
+            card.append(line)
+    return names
 
 
 def parse_source(link_text: str, href: str) -> dict | None:
-    lines = [ln.strip() for ln in link_text.splitlines() if ln.strip() and ln.strip() != "새 창 열림"]
+    lines = [ln.strip() for ln in link_text.splitlines() if ln.strip() and ln.strip() not in CARD_LABELS]
     if not lines:
         return None
     match = re.search(r"blog\.naver\.com/([^/?#]+)/(\d+)", href)
@@ -78,7 +93,8 @@ def parse_brief(text: str, links: list[list[str]]) -> dict:
         lines = lines[1:]
     # The answer ends at the source list or at the first inline link/ad card ("새 창 열림").
     cut = next((i for i, ln in enumerate(lines) if SOURCES_LINE_RE.match(ln) or ln == "새 창 열림"), len(lines))
-    answer = [ln for ln in drop_source_chips(lines[:cut]) if ln not in UI_NOISE]
+    names = source_names(lines[cut + 1:])
+    answer = [ln for ln in drop_source_chips(lines[:cut]) if ln not in UI_NOISE and ln not in names]
     headline = answer[0] if answer else ""
     headings = [ln for ln in answer[1:] if is_heading(ln)]
     sources = unique_sources(parse_source(t, h) for t, h in links if "ader.naver.com" not in h)

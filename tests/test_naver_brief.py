@@ -86,3 +86,29 @@ def test_ad_cards_are_not_headings_or_sources():
     urls = [s["url"] for s in brief["sources"]]
     assert not any("ader.naver.com" in u for u in urls)
     assert len(urls) == len(set(urls))            # the same blog post listed twice counts once
+
+
+# 2026-12-13, query "12월 초 수출 반도체": table rows and single-source chips without "+N".
+EXPORT_TEXT = (
+    "AI 브리핑\n2026년 12월 1~10일 반도체 수출액은 약 181억 달러로 증가했습니다.\nVLSI Korea\n+1\n"
+    "수출 실적 요약\n12월 1~10일 수출입 현황(통관 기준 잠정치)은 다음과 같습니다.\nVLSI Korea\n"
+    "항목\t2026년 12월 초순\t전년 동기 대비 증감\n전체 수출액\t377억 달러\t+83.4%\n"
+    "12월 초순 반도체 수출액 및 비중\nVLSI Korea\n주요 특징\n반도체 수출은 역대 최대치를 기록했습니다.\nVLSI Korea\n+3\n"
+    "출처 2건 전체보기\nVLSI Korea\n한국 반도체 수출 12월 초순 181억 달러\n새 창 열림\n"
+    "귀폭섭이\n네이버 블로그\n2026년 12월 1~10일 수출입 분석\n새 창 열림")
+
+
+def test_table_rows_and_source_names_are_not_headings():
+    brief = parse_brief(EXPORT_TEXT, [])
+    assert brief["headings"] == ["수출 실적 요약", "12월 초순 반도체 수출액 및 비중", "주요 특징"]
+
+
+def test_card_labels_do_not_become_source_titles():
+    links = [["귀폭섭이\n네이버 블로그\n새 창 열림", "https://blog.naver.com/abc/1"]]
+    assert parse_brief(EXPORT_TEXT, links)["sources"][0]["title"] == "귀폭섭이"
+    full = [["귀폭섭이\n네이버 블로그\n2026년 12월 1~10일 수출입 분석\n새 창 열림", "https://blog.naver.com/abc/1"]]
+    assert parse_brief(EXPORT_TEXT, full)["sources"][0]["title"] == "2026년 12월 1~10일 수출입 분석"
+
+
+def test_jamo_only_lines_are_not_headings():
+    assert parse_brief("AI 브리핑\n답 문장입니다.\nㅁㅁ\n출처 1건 전체보기", [])["headings"] == []
