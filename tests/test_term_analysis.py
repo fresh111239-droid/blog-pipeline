@@ -29,7 +29,7 @@ def test_tokenize_drops_numbers_and_one_letter_words():
 
 def test_common_terms_count_each_title_once_and_skip_the_query():
     terms = dict(common_terms(TITLES, queries=["넥쏘 주행거리"], min_docs=3))
-    assert "기네스" in terms and terms["기네스"] == 4
+    assert terms["기네스"] == 3   # titles 1, 3, 4 (not the one that only says 달린)
     assert "공인" in terms and terms["공인"] == 3
     assert "넥쏘" not in terms and "주행거리" not in terms   # the reader typed these already
 
