@@ -59,11 +59,12 @@ jobs:
 
           lines = body.splitlines()
           moneyindex_heading = f"# {report_date} | moneyindex 취재 데이터"
+          brief_heading = f"# {report_date} | 머니인덱스·그게 좀 궁금해서 취재 브리프"
           legacy_heading = f"# {report_date} | ECONOTE 취재 데이터"
-          if not lines or lines[0] not in (moneyindex_heading, legacy_heading):
+          if not lines or lines[0] not in (moneyindex_heading, brief_heading, legacy_heading):
               raise SystemExit("The report heading does not match the date or a supported format.")
 
-          if lines[0] == moneyindex_heading:
+          if lines[0] in (moneyindex_heading, brief_heading):
               supported_section_orders = (
                   ("최우선 글감", "국내경제", "해외경제", "암호화폐", "부동산", "대출 / 정책"),
                   ("최우선 글감", "국내주식", "해외주식", "암호화폐", "부동산", "대출 / 정책"),
