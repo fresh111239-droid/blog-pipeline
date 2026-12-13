@@ -35,7 +35,10 @@ def canonical_category(name: str) -> str:
     """Current name for a category (old stock names map to the economy names)."""
     return LEGACY_CATEGORIES.get(name, name)
 
-FONT = "'나눔고딕','NanumGothic','Nanum Gothic','Malgun Gothic',sans-serif"
+# 2026-12-13 사용자 결정: 네이버 본문 글꼴은 마루부리. 에디터가 알아보는 이름이 여러 가지라 이름을 나열한다.
+FONT = "'마루부리','MaruBuri','마루 부리','나눔마루부리','NanumMaruBuri','Batang',serif"
+# 티스토리는 이번 변경에서 빠졌다(사용자: 네이버 본문만). 표 칸의 기존 글꼴을 그대로 둔다.
+TISTORY_TABLE_FONT = "'나눔고딕','NanumGothic','Nanum Gothic','Malgun Gothic',sans-serif"
 TEXT = "#333333"
 GRAY = "#888888"
 
@@ -251,8 +254,8 @@ def _box(content: str, bg: str, bar: str) -> str:
             f'border-left:4px solid {bar};padding:14px 18px">{content}</td></tr></table>')
 
 
-def _table(rows: tuple, bold_tag: str) -> str:
-    cell = f"border:1px solid #cccccc;padding:8px 10px;font-family:{FONT};font-size:15px;line-height:1.6;color:{TEXT}"
+def _table(rows: tuple, bold_tag: str, font: str = FONT) -> str:
+    cell = f"border:1px solid #cccccc;padding:8px 10px;font-family:{font};font-size:15px;line-height:1.6;color:{TEXT}"
     out = ['<table style="border-collapse:collapse;width:100%">']
     for n, row in enumerate(rows):
         tag, extra = ("th", "background-color:#f2f2f2;font-weight:bold;") if n == 0 else ("td", "")
@@ -345,7 +348,7 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
         elif b.kind == "olist":
             out.append("<ol>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ol>")
         elif b.kind == "table":
-            out.append(_table(b.rows, "strong"))
+            out.append(_table(b.rows, "strong", TISTORY_TABLE_FONT))
         elif b.kind == "image":
             cap = f"<figcaption>{inline(b.caption, 'strong')}</figcaption>" if b.caption else ""
             out.append(f'<figure><img src="{data_uri(folder, b.src)}" alt="{html.escape(b.text)}">{cap}</figure>')

@@ -153,3 +153,15 @@ def test_large_image_is_embedded_as_jpeg(tmp_path):
     assert tistory.count("data:image/jpeg;base64,") == 1
     assert report["jpeg_images"] == ["images/thumbnail.png"]
     assert (folder / "images/thumbnail.png").stat().st_size > 1_000_000  # 원본 PNG는 그대로 둔다
+
+
+def test_naver_body_uses_maruburi_and_tistory_leaves_fonts_to_the_skin(tmp_path):
+    folder = make_post(tmp_path)
+    assert build(folder, "부동산")["ok"]
+    naver = (folder / NAVER_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
+    families = set(re.findall(r"font-family:([^;\"]+)", naver.split("</div></div>")[0]))
+    assert families, "네이버 본문에 인라인 글꼴이 없다"
+    assert all(f.lstrip("'\"").startswith(("마루부리", "MaruBuri")) for f in families), families
+    assert "나눔고딕" not in naver
+    tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
+    assert "마루부리" not in tistory and "MaruBuri" not in tistory
