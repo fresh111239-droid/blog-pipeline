@@ -28,6 +28,8 @@
 | 4 | image-maker | images/, draft.md 마커 치환 | 관문 I |
 | 5 | assembler | final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html | 관문 A |
 
+> 5단계는 `cp draft.md final.md`와 `python tools/build_upload.py`뿐이라 **오케스트레이터가 서브에이전트 없이 직접 실행해도 된다**(토큰 절약). 서브에이전트로 돌릴 때만 `.claude/agents/assembler.md`를 쓴다. 관문 A의 확인 내용은 같다.
+
 ### 관문 R — research.md
 - `python tools/gate_check.py research "output/[주제]/research.md" --category [카테고리]`가 `ok: true`인가. 이 도구가 아래 기계 항목을 한 번에 잰다. **research.md를 통째로 열지 않는다.**
   - 원문을 연 소스 8개 이상, 성격 3종류 이상, 한 기관·도메인이 절반 이하

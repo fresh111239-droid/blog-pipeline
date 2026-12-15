@@ -151,6 +151,10 @@ def expand_html_args(args: list[str]) -> list[Path]:
     paths: list[Path] = []
     for arg in args:
         matches = sorted(glob.glob(arg)) if glob.has_magic(arg) else [arg]
+        if not matches:
+            # 폴더 이름의 [대출·정책] 같은 대괄호는 glob 문자로 읽힌다. 폴더 부분을 이스케이프해 다시 찾는다.
+            folder, _, name = arg.replace("\\", "/").rpartition("/")
+            matches = sorted(glob.glob(f"{glob.escape(folder)}/{name}")) if folder else []
         paths += [Path(m) for m in matches]
     return paths
 

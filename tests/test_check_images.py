@@ -113,3 +113,12 @@ def test_new_and_old_stock_economy_tags_both_pass():
     assert meta_problems([label("국내경제 · 공시"), source], False) == []
     # 옛 이름으로 만든 이미지(2026-12-09~11 글)도 다시 검사할 수 있어야 한다
     assert meta_problems([label("해외주식 · 실적"), source], False) == []
+
+
+def test_glob_works_inside_a_folder_with_brackets(tmp_path):
+    src = tmp_path / "[대출·정책] 글" / "images" / "src"
+    src.mkdir(parents=True)
+    (src / "body-1.html").write_text("x", encoding="utf-8")
+    (src / "body-2.html").write_text("x", encoding="utf-8")
+    found = expand_html_args([str(src / "*.html")])
+    assert [p.name for p in found] == ["body-1.html", "body-2.html"]
