@@ -165,3 +165,27 @@ def test_naver_body_uses_maruburi_and_tistory_leaves_fonts_to_the_skin(tmp_path)
     assert "나눔고딕" not in naver
     tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
     assert "마루부리" not in tistory and "MaruBuri" not in tistory
+
+
+NOTICE = """※ 일부 이미지는 AI를 활용한 연출 이미지로, 실제와 다를 수 있습니다.
+문제 소지가 있는 경우 비밀댓글로 알려 주시면 확인 후 삭제 및 수정 조치하겠습니다.
+"""
+
+
+def test_ai_notice_is_one_block_of_two_lines():
+    blocks = parse("# 제목\n\n#태그1 #태그2\n\n" + NOTICE)
+    assert [b.kind for b in blocks] == ["title", "hashtags", "notice"]
+    assert blocks[2].text.count("\n") == 1
+
+
+def test_ai_notice_comes_last_in_both_pages(tmp_path):
+    folder = make_post(tmp_path)
+    (folder / "final.md").write_text(MD + "\n" + NOTICE, encoding="utf-8")
+    report = build(folder, "부동산")
+    assert report["ok"], report["problems"]
+    for name in (NAVER_FILE, TISTORY_FILE):
+        page = (folder / name).read_text(encoding="utf-8")
+        assert "AI를 활용한 연출 이미지" in page and "비밀댓글" in page
+    naver = (folder / NAVER_FILE).read_text(encoding="utf-8")
+    assert naver.index("#서울아파트") < naver.index("AI를 활용한 연출 이미지")
+    assert naver.index("일반 정보다") < naver.index("AI를 활용한 연출 이미지")

@@ -44,7 +44,7 @@ GRAY = "#888888"
 
 
 class Block(NamedTuple):
-    kind: str          # title h2 h3 p summary warn note table list image hashtags sources
+    kind: str          # title h2 h3 p summary warn note notice table list image hashtags sources
     text: str = ""
     rows: tuple = ()   # table rows or list items
     src: str = ""      # image path
@@ -57,6 +57,7 @@ SECTION_RE = re.compile(r"^(?:#{2,3}\s*)?▍\s*(?P<t>.+)$")
 H3_RE = re.compile(r"^(?:###\s+(?P<a>.+)|\*\*(?P<b>[^*]+)\*\*)\s*$")
 HASHTAG_RE = re.compile(r"^#\S+(?:\s+#\S+)*\s*$")
 SUMMARY_MARKS = "①②③④⑤⑥⑦⑧⑨"
+AI_NOTICE_HEAD = "※ 일부 이미지는 AI"
 
 
 def parse(md: str) -> list[Block]:
@@ -115,6 +116,12 @@ def parse(md: str) -> list[Block]:
             blocks.append(Block("summary", line.strip()))
         elif line.startswith("⚠️"):
             blocks.append(Block("warn", line.strip()))
+        elif line.startswith(AI_NOTICE_HEAD):
+            text = line.strip()
+            if i + 1 < len(lines) and lines[i + 1].strip().startswith("문제 소지가"):
+                i += 1
+                text += "\n" + lines[i].strip()
+            blocks.append(Block("notice", text))
         elif line.startswith("※"):
             blocks.append(Block("note", line.strip()))
         else:
@@ -305,6 +312,8 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
             out += [_box(_np(inline(b.text, "b"), 15), "#fff8e1", "#f0b400"), BLANK]
         elif b.kind == "note":
             out += [_np(inline(b.text, "b"), 13, color=GRAY), BLANK]
+        elif b.kind == "notice":
+            out += [BLANK, _np("<br>".join(html.escape(t) for t in b.text.split("\n")), 13, color=GRAY), BLANK]
         elif b.kind == "sources_head":
             out.append(_np("참고 출처", 15, True))
         elif b.kind == "sources":
@@ -356,6 +365,8 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
             out.append(f"<blockquote><p>{inline(b.text, 'strong')}</p></blockquote>")
         elif b.kind == "note":
             out.append(f"<p><small>{inline(b.text, 'strong')}</small></p>")
+        elif b.kind == "notice":
+            out.append("<p><small>" + "<br>".join(html.escape(t) for t in b.text.split("\n")) + "</small></p>")
         elif b.kind == "sources_head":
             out.append("<h3>참고 출처</h3>")
         elif b.kind == "sources":

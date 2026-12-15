@@ -226,7 +226,7 @@ def intel_problems(text: str, keywords: dict) -> list[str]:
     body_text = "\n".join(body)
     lost = [r["url"] for r in keywords.get("related") or [] if f"]({r['url']})" not in body_text]
     if lost:
-        problems.append(f"본문에 없는 관련 글 링크: {', '.join(lost)} (\"이전 글도 보고 가세요\" 줄, style-guide 8-4-1)")
+        problems.append(f"본문에 없는 관련 글 링크: {', '.join(lost)} (지난 글 링크 줄, style-guide 8-4-1)")
     return problems
 
 

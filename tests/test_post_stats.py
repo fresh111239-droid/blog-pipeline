@@ -233,7 +233,7 @@ RELATED = [{"title": "보금자리론 금리 비교 정리", "url": "https://blo
 
 
 def with_related(post: str, items: list[dict] = RELATED) -> str:
-    lines = [f"이전 글도 보고 가세요: [{i['title']}]({i['url']})" for i in items]
+    lines = [f"[{i['title']}]({i['url']})" for i in items]
     return post.replace("\n참고 출처", "\n" + "\n".join(lines) + "\n\n참고 출처", 1)
 
 

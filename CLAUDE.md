@@ -48,7 +48,7 @@
 - **메인 키워드 후보 가운데 AI 브리핑이 뜨는 검색어를 우선한다.** 둘 다 뜨거나 둘 다 안 뜨면 자동완성에 더 많이 나온 쪽을 고른다. 브리핑이 있으면 그 소제목이 독자가 알고 싶어 하는 순서이므로 글의 소제목 후보로 참고한다(research.md가 답할 수 있는 것만).
 - **키워드 확장(모든 카테고리)**: `python tools/keyword_suggest.py "[후보1]" "[후보2]" --out "output/[주제]/keywords.json"`으로 네이버·구글 자동완성을 받는다. 오케스트레이터가 이 파일의 `main`에 **독자가 치는 표기 그대로의 메인 키워드 1개**(예: 공식명 PS Portal보다 자동완성의 "PS 포탈"), `subs`에 **자동완성에 나온 확장어 2~3개**(가격·조건·신청·클라우드처럼 research.md가 답할 수 있는 것)를 적고, writer 프롬프트에 "키워드 지정"으로 붙인다. writer는 바꾸지 않는다. 자동완성이 비면 상위 제목의 검색어·의도어로 고른다(post_stats는 출처 검사를 건너뛴다).
 - **상위 글 공통어·AI 브리핑 단어**: 같은 파일에 `common`(ai_brief.json의 상위 제목 공통어 가운데 research.md가 답할 수 있는 2~4개)과 `brief`(AI 브리핑 소제목 단어 가운데 research.md가 답할 수 있는 1~3개)를 적는다. 브리핑이 없으면 `brief`는 비워 두거나 키를 두지 않는다. 날짜·숫자·상품명처럼 글 주제와 무관한 말과 근거 없는 말은 고르지 않는다. `brief` 단어는 소제목 하나 이상에 들어간다.
-- **관련 글 링크**: `python tools/blog_index.py related "output/[주제]/keywords.json" --category [카테고리] --title "[글감 제목]"`을 실행한다. 이 도구가 같은 블로그(경제 계열 = moneyindex, 나머지 = 그게 좀 궁금해서)의 지난 글 RSS에서 단어가 2개 이상 겹치는 글을 최대 2개 찾아 keywords.json `related`에 쓴다. 있으면 writer 프롬프트에 "관련 글"로 붙이고, 본문에 "이전 글도 보고 가세요" 줄을 넣게 한다(`guides/style-guide.md` 8-4-1). 없으면(RSS 접속 실패 포함) 관련 글 줄 없이 쓴다.
+- **관련 글 링크**: `python tools/blog_index.py related "output/[주제]/keywords.json" --category [카테고리] --title "[글감 제목]"`을 실행한다. 이 도구가 같은 블로그(경제 계열 = moneyindex, 나머지 = 그게 좀 궁금해서)의 지난 글 RSS에서 단어가 2개 이상 겹치는 글을 최대 2개 찾아 keywords.json `related`에 쓴다. 있으면 writer 프롬프트에 "관련 글"로 붙이고, 본문에 지난 글 링크를 `[제목](주소)` 한 줄씩 넣게 한다(안내 문구 없이. 사용자가 이 줄을 보고 에디터에서 카드로 직접 붙인다. `guides/style-guide.md` 8-4-1). 없으면(RSS 접속 실패 포함) 관련 글 줄 없이 쓴다.
 - 접속이 안 되거나 결과가 비면 건너뛴다(리사이클 아님). 단 keywords.json의 `main`·`subs`는 항상 채운다.
 
 ### 외부 이미지 확보 (관문 R 뒤, 선택. `guides/image-guide.md` 7장)
@@ -62,6 +62,9 @@
 - 대출 / 정책 글이면 소제목이 research.md "독자 질문" 표의 근거 있는 질문 가운데 순위 높은 것들인가. 아니면 구조 문제로 보고 writer를 다시 실행한다
 - `python tools/post_stats.py draft.md`가 `ok: true`인가 (본문 공백 제외 3,000자 이상 3,500자 이하, 소제목 3~4개, 본문 이미지 10장 이하, 굵게 8개 이하·각 30자 이내, 참고 출처마다 원문 링크, 해시태그 10개가 모두 제목·본문에 나온 말, "어제·이번 주·올해" 같은 상대 날짜 없음. `guides/style-guide.md` 7-4·8-4. 같은 폴더 keywords.json 기준으로 메인 키워드가 제목 앞 10자 안에 한 번, 도입에 있고 본문 3~9회, 서브 키워드가 본문에 있고 소제목 하나 이상에 메인·서브 키워드, 키워드가 자동완성에 나온 말. keywords.json에 `common`·`brief`·`related`가 있으면 공통어와 브리핑 단어가 본문에, 브리핑 단어가 소제목에, 관련 글 링크가 본문에 있는지도 잰다. `guides/seo-guide.md` 4-2·4-4). 걸리면 출력된 문제를 적어 writer를 다시 실행한다(구조 문제로 본다). 3,000자 미만인데 research.md에 보충할 근거가 없다고 writer가 보고하면 researcher를 다시 실행해 근거 있는 독자 질문·예외 조건을 더 찾게 한다
 - 걸리면: fact-checker가 FAIL을 낸 이유가 글 구조 문제(빼고 나니 문맥이 끊김, 섹션이 비었음 등)면 factcheck.md를 근거로 writer를 다시 실행하고 fact-checker를 다시 돌린다. 사실 문제면 fact-checker를 다시 실행한다. 최대 2회.
+
+### AI 연출 이미지 안내 (관문 F 통과 뒤, image-maker 전. 2026-12-16부터)
+- 대표 이미지로 `user-images/` 썸네일을 쓰는 글이면 오케스트레이터가 draft.md **맨 끝(해시태그 줄 아래)**에 `guides/style-guide.md` 8-4-2의 두 줄을 붙이고 `post_stats.py`를 다시 돌린다(writer는 쓰지 않는다). 사용자 썸네일이 없는 글에는 붙이지 않는다.
 
 ### 관문 I — 이미지
 - image-maker 완료 뒤 **fact-checker를 이미지 모드로 실행**해 `images/src/*.html`의 텍스트를 research.md 검증 표시와 factcheck.md "이미지에 쓸 수 있는 사실"에 대조한다

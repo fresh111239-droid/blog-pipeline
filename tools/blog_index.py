@@ -6,7 +6,7 @@ Usage:
 
 `related` picks earlier posts of the SAME blog (moneyindex or 그게 좀 궁금해서, chosen by category) that
 share at least two words with the new post's keywords, writes them to keywords.json as
-`related: [{"title", "url"}]` and prints them. The writer then adds the "이전 글도 보고 가세요" lines
+`related: [{"title", "url"}]` and prints them. The writer then adds the plain `[title](url)` lines (no lead-in phrase)
 (style-guide 8-4-1) and post_stats checks that every listed link is in the draft.
 If the RSS cannot be read and there is no cache, `related` is empty and the post goes without links.
 """
