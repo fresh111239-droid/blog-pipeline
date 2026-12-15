@@ -23,7 +23,7 @@ from PIL import Image
 
 CARD_WIDTH = 450
 CARD_RATIO = 0.52  # 높이/너비. 네이버 카드의 가로로 긴 대표 이미지 비율
-UA = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+UA = "Mozilla/5.0 (Linux; Android 12) AppData Chrome/120 Mobile Safari/537.36"
 CARDS_FILE = "link_cards.json"
 CARDS_DIR = "images/_cards"
 BLOG_URL = re.compile(r"^https?://(?:m\.)?blog\.naver\.com/(?P<id>[^/?#]+)/(?P<no>\d+)")

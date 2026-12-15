@@ -19,7 +19,6 @@ import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import urlparse
 
 NAVER_FILE = "네이버 전용 업로드 파일.html"
 TISTORY_FILE = "티스토리 전용 업로드 파일.html"
@@ -45,7 +44,7 @@ GRAY = "#888888"
 
 
 class Block(NamedTuple):
-    kind: str          # title h2 h3 p summary warn note notice related table list image hashtags sources
+    kind: str          # title h2 h3 p summary warn note table list image hashtags sources
     text: str = ""
     rows: tuple = ()   # table rows or list items
     src: str = ""      # image path
@@ -58,10 +57,6 @@ SECTION_RE = re.compile(r"^(?:#{2,3}\s*)?▍\s*(?P<t>.+)$")
 H3_RE = re.compile(r"^(?:###\s+(?P<a>.+)|\*\*(?P<b>[^*]+)\*\*)\s*$")
 HASHTAG_RE = re.compile(r"^#\S+(?:\s+#\S+)*\s*$")
 SUMMARY_MARKS = "①②③④⑤⑥⑦⑧⑨"
-RELATED_HEAD = "이전 글도 보고 가세요"
-LINK_RE = re.compile(r"\[(?P<t>[^\]]+)\]\((?P<u>https?://[^)\s]+)\)")
-AI_NOTICE_HEAD = "※ 일부 이미지는 AI"
-CARDS_FILE = "link_cards.json"
 
 
 def parse(md: str) -> list[Block]:
@@ -120,12 +115,6 @@ def parse(md: str) -> list[Block]:
             blocks.append(Block("summary", line.strip()))
         elif line.startswith("⚠️"):
             blocks.append(Block("warn", line.strip()))
-        elif line.startswith(AI_NOTICE_HEAD):
-            text = line.strip()
-            if i + 1 < len(lines) and lines[i + 1].strip().startswith("문제 소지가"):
-                i += 1
-                text += "\n" + lines[i].strip()
-            blocks.append(Block("notice", text))
         elif line.startswith("※"):
             blocks.append(Block("note", line.strip()))
         else:
@@ -136,28 +125,7 @@ def parse(md: str) -> list[Block]:
             text = " ".join(para)
             blocks.append(Block("hl" if HL_RE.match(text) else "p", text))
         i += 1
-    return _related_blocks(blocks)
-
-
-def _related_blocks(blocks: list[Block]) -> list[Block]:
-    """'이전 글도 보고 가세요: [제목](주소)' 줄과 목록 형태를 related 블록(제목·주소 쌍)으로 바꾼다."""
-    out: list[Block] = []
-    skip = False
-    for n, b in enumerate(blocks):
-        if skip:
-            skip = False
-            continue
-        if b.kind == "p" and b.text.startswith(RELATED_HEAD):
-            links = tuple((m.group("t"), m.group("u")) for m in LINK_RE.finditer(b.text))
-            nxt = blocks[n + 1] if n + 1 < len(blocks) else None
-            if not links and nxt is not None and nxt.kind == "list":
-                links = tuple((m.group("t"), m.group("u")) for r in nxt.rows if (m := LINK_RE.search(r)))
-                skip = bool(links)
-            if links:
-                out.append(Block("related", RELATED_HEAD, rows=links))
-                continue
-        out.append(b)
-    return out
+    return blocks
 
 
 def _starts_block(line: str) -> bool:
@@ -240,15 +208,14 @@ def _body(page: str) -> str:
 
 
 def verify_pages(naver: str, tistory: str, body_images: int, has_thumb: bool,
-                 title: str, card_images: int = 0) -> tuple[list[str], dict]:
+                 title: str) -> tuple[list[str], dict]:
     """Check the written pages the way gate A does, so one command answers it."""
     problems: list[str] = []
     nb, tb = _body(naver), _body(tistory)
     n_imgs, t_imgs = nb.count("<img"), tb.count("<img")
-    want_n = body_images + card_images  # 관련 글 카드의 대표 이미지도 <img>다
-    want_t = want_n + (1 if has_thumb else 0)
-    if n_imgs != want_n:
-        problems.append(f"네이버 <img {n_imgs}개 (기준 본문 이미지 {body_images}개 + 카드 {card_images}개, 대표 제외)")
+    want_t = body_images + (1 if has_thumb else 0)
+    if n_imgs != body_images:
+        problems.append(f"네이버 <img {n_imgs}개 (기준 본문 이미지 {body_images}개, 대표 제외)")
     if t_imgs != want_t:
         problems.append(f"티스토리 <img {t_imgs}개 (기준 {want_t}개, 대표 포함)")
     for name, body in (("네이버", nb), ("티스토리", tb)):
@@ -280,49 +247,6 @@ def _np(content: str, size: int = 16, bold: bool = False, color: str = TEXT, ali
 
 
 BLANK = '<p style="margin:0"><br></p>'
-CARD_DESC_MAX = 62
-CARD_GREEN = "#03c75a"
-
-
-def load_cards(folder: Path) -> dict:
-    path = folder / CARDS_FILE
-    if not path.is_file():
-        return {}
-    try:
-        return {c["url"]: c for c in json.loads(path.read_text(encoding="utf-8"))}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
-
-
-def _link_card(title: str, url: str, card: dict, folder: Path, font: str) -> str:
-    """네이버 링크 미리보기 카드처럼 보이는 표(위 이미지, 아래 제목·설명·도메인). 카드 전체가 링크다."""
-    shown_title = html.escape(card.get("title") or title)
-    desc = card.get("description") or ""
-    desc = html.escape(desc if len(desc) <= CARD_DESC_MAX else desc[:CARD_DESC_MAX].rstrip() + "…")
-    domain = html.escape(card.get("domain") or urlparse(url).netloc.removeprefix("m."))
-    href = html.escape(url, quote=True)
-    img = ""
-    if card.get("image") and (folder / card["image"]).is_file():
-        img = (f'<tr><td style="padding:0;line-height:0"><a href="{href}"><img src="{data_uri(folder, card["image"])}" '
-               f'alt="{shown_title}" style="width:100%;display:block;border:0"></a></td></tr>')
-    text_td = ("padding:14px 18px 16px;border-top:1px solid #e5e5e5;" if img else "padding:16px 18px;")
-    body = (f'<a href="{href}" style="text-decoration:none"><span style="display:block;font-family:{font};font-size:15px;'
-            f'line-height:1.5;color:#222222;font-weight:normal">{shown_title}</span>')
-    if desc:
-        body += (f'<span style="display:block;margin-top:6px;font-family:{font};font-size:13px;line-height:1.5;'
-                 f'color:#9a9a9a">{desc}</span>')
-    body += (f'<span style="display:block;margin-top:8px;font-family:{font};font-size:13px;line-height:1.4;'
-             f'color:{CARD_GREEN}">{domain}</span></a>')
-    return (f'<table style="border-collapse:collapse;width:450px;max-width:100%;border:1px solid #dddddd">{img}'
-            f'<tr><td style="{text_td}background-color:#ffffff">{body}</td></tr></table>')
-
-
-def related_cards(b: Block, folder: Path, font: str, head_html: str) -> list[str]:
-    cards = load_cards(folder)
-    out = [head_html, BLANK]
-    for title, url in b.rows:
-        out += [_link_card(title, url, cards.get(url, {}), folder, font), BLANK]
-    return out
 
 
 def _box(content: str, bg: str, bar: str) -> str:
@@ -381,10 +305,6 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
             out += [_box(_np(inline(b.text, "b"), 15), "#fff8e1", "#f0b400"), BLANK]
         elif b.kind == "note":
             out += [_np(inline(b.text, "b"), 13, color=GRAY), BLANK]
-        elif b.kind == "notice":
-            out += [BLANK, _np("<br>".join(html.escape(t) for t in b.text.split("\n")), 13, color=GRAY), BLANK]
-        elif b.kind == "related":
-            out += related_cards(b, folder, FONT, _np(html.escape(b.text), 15, True))
         elif b.kind == "sources_head":
             out.append(_np("참고 출처", 15, True))
         elif b.kind == "sources":
@@ -436,10 +356,6 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
             out.append(f"<blockquote><p>{inline(b.text, 'strong')}</p></blockquote>")
         elif b.kind == "note":
             out.append(f"<p><small>{inline(b.text, 'strong')}</small></p>")
-        elif b.kind == "notice":
-            out.append("<p><small>" + "<br>".join(html.escape(t) for t in b.text.split("\n")) + "</small></p>")
-        elif b.kind == "related":
-            out += related_cards(b, folder, TISTORY_TABLE_FONT, f"<p><strong>{html.escape(b.text)}</strong></p>")
         elif b.kind == "sources_head":
             out.append("<h3>참고 출처</h3>")
         elif b.kind == "sources":
@@ -535,10 +451,7 @@ def build(folder: Path, category: str) -> dict:
                           tistory_body(blocks, folder, thumb, title), TISTORY_CSS)
     (folder / NAVER_FILE).write_text(naver, encoding="utf-8")
     (folder / TISTORY_FILE).write_text(tistory, encoding="utf-8")
-    cards = load_cards(folder)
-    card_images = sum(1 for b in blocks if b.kind == "related" for _, u in b.rows
-                      if cards.get(u, {}).get("image") and (folder / cards[u]["image"]).is_file())
-    page_problems, checks = verify_pages(naver, tistory, len(images), bool(thumb), title, card_images)
+    page_problems, checks = verify_pages(naver, tistory, len(images), bool(thumb), title)
     problems += page_problems
     used = images + ([thumb] if thumb else [])
     jpeg_images = [s for s in dict.fromkeys(used) if _encoded((folder / s).resolve())[0] == "image/jpeg"]
@@ -546,7 +459,7 @@ def build(folder: Path, category: str) -> dict:
     n_bold = len(re.findall(r"\*\*(.+?)\*\*", md))
     return {"ok": not problems, "problems": problems, "title": title, "category": category,
             "images": len(images) + (1 if thumb else 0), "naver_body_bytes": naver_bytes,
-            "checks": {**checks, "card_images": card_images}, "jpeg_images": jpeg_images,
+            "checks": checks, "jpeg_images": jpeg_images,
             "bold": n_bold, "tags": words,
             "files": [str(folder / NAVER_FILE), str(folder / TISTORY_FILE)]}
 

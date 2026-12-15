@@ -110,7 +110,7 @@ def test_highlight_and_numbered_list_render(tmp_path):
 def test_build_reports_its_own_checks(tmp_path):
     report = build(make_post(tmp_path), "부동산")
     assert report["ok"], report["problems"]
-    assert report["checks"] == {"naver_imgs": 1, "tistory_imgs": 2, "leftovers": [], "card_images": 0}
+    assert report["checks"] == {"naver_imgs": 1, "tistory_imgs": 2, "leftovers": []}
 
 
 GOOD_IMG = '<img src="data:image/png;base64,AAAA==">'
@@ -165,50 +165,3 @@ def test_naver_body_uses_maruburi_and_tistory_leaves_fonts_to_the_skin(tmp_path)
     assert "나눔고딕" not in naver
     tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
     assert "마루부리" not in tistory and "MaruBuri" not in tistory
-
-
-RELATED = """이전 글도 보고 가세요
-- [지난 글 하나](https://blog.naver.com/econote-333/111)
-- [지난 글 둘](https://blog.naver.com/econote-333/222)
-"""
-NOTICE = """※ 일부 이미지는 AI를 활용한 연출 이미지로, 실제와 다를 수 있습니다.
-문제 소지가 있는 경우 비밀댓글로 알려 주시면 확인 후 삭제 및 수정 조치하겠습니다.
-"""
-
-
-def test_related_lines_become_blocks_in_both_forms():
-    one = parse("# 제목\n\n이전 글도 보고 가세요: [지난 글](https://blog.naver.com/a/1)\n\n※ 일반 정보다.\n")
-    assert [b.kind for b in one] == ["title", "related", "note"]
-    assert one[1].rows == (("지난 글", "https://blog.naver.com/a/1"),)
-    many = parse("# 제목\n\n" + RELATED)
-    assert [b.kind for b in many] == ["title", "related"]
-    assert [u for _, u in many[1].rows] == ["https://blog.naver.com/econote-333/111", "https://blog.naver.com/econote-333/222"]
-
-
-def test_ai_notice_is_one_block_of_two_lines():
-    blocks = parse("# 제목\n\n#태그1 #태그2\n\n" + NOTICE)
-    assert [b.kind for b in blocks] == ["title", "hashtags", "notice"]
-    assert blocks[2].text.count("\n") == 1
-
-
-def test_related_card_and_trailing_notice_in_both_pages(tmp_path):
-    folder = make_post(tmp_path)
-    (folder / "images/_cards").mkdir()
-    (folder / "images/_cards/card-1.jpg").write_bytes(PNG)
-    (folder / "link_cards.json").write_text(
-        '[{"url":"https://blog.naver.com/econote-333/111","title":"카드 제목","description":"카드 설명",'
-        '"image":"images/_cards/card-1.jpg","domain":"blog.naver.com"}]', encoding="utf-8")
-    text = MD.replace("※ 일반 정보다.", RELATED + "\n※ 일반 정보다.") + "\n" + NOTICE
-    (folder / "final.md").write_text(text, encoding="utf-8")
-    report = build(folder, "부동산")
-    assert report["ok"], report["problems"]
-    assert report["checks"]["card_images"] == 1
-    naver = (folder / NAVER_FILE).read_text(encoding="utf-8")
-    tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8")
-    for page in (naver, tistory):
-        assert "카드 제목" in page and "blog.naver.com" in page
-        assert 'href="https://blog.naver.com/econote-333/111"' in page
-        assert "AI를 활용한 연출 이미지" in page
-    # 안내문은 네이버 본문 맨 끝(해시태그 뒤)에 있고, 글자 링크 목록은 남지 않는다
-    assert naver.index("#서울아파트") < naver.index("AI를 활용한 연출 이미지")
-    assert "· [지난 글" not in naver
