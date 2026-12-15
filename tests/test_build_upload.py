@@ -189,3 +189,16 @@ def test_ai_notice_comes_last_in_both_pages(tmp_path):
     naver = (folder / NAVER_FILE).read_text(encoding="utf-8")
     assert naver.index("#서울아파트") < naver.index("AI를 활용한 연출 이미지")
     assert naver.index("일반 정보다") < naver.index("AI를 활용한 연출 이미지")
+
+
+def test_related_link_line_only_in_naver_file(tmp_path):
+    folder = make_post(tmp_path)
+    link = "https://blog.naver.com/econote-333/111"
+    text = MD.replace("※ 일반 정보다.", f"[지난 글 제목]({link})\n\n※ 일반 정보다.")
+    (folder / "final.md").write_text(text, encoding="utf-8")
+    assert build(folder, "부동산")["ok"]
+    naver = (folder / NAVER_FILE).read_text(encoding="utf-8")
+    tistory = (folder / TISTORY_FILE).read_text(encoding="utf-8")
+    assert link in naver
+    assert link not in tistory
+    assert "일반 정보다" in tistory  # 다른 문장은 그대로

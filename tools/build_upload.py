@@ -58,6 +58,8 @@ H3_RE = re.compile(r"^(?:###\s+(?P<a>.+)|\*\*(?P<b>[^*]+)\*\*)\s*$")
 HASHTAG_RE = re.compile(r"^#\S+(?:\s+#\S+)*\s*$")
 SUMMARY_MARKS = "①②③④⑤⑥⑦⑧⑨"
 AI_NOTICE_HEAD = "※ 일부 이미지는 AI"
+# 문단 전체가 링크 하나뿐인 줄 = 관련 글 링크 줄(8-4-1). 티스토리 파일에서는 뺀다.
+LINK_ONLY_RE = re.compile(r"^\[[^\]]+\]\(https?://[^)\s]+\)$")
 
 
 def parse(md: str) -> list[Block]:
@@ -349,6 +351,8 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
         elif b.kind == "h3":
             out.append(f"<h3>{inline(b.text, 'strong')}</h3>")
         elif b.kind == "p":
+            if LINK_ONLY_RE.match(b.text):
+                continue  # 관련 글 링크는 네이버 파일에만 둔다(티스토리는 블로그가 하나라 이전 글 링크가 필요 없다)
             out.append(f"<p>{inline(b.text, 'strong')}</p>")
         elif b.kind == "hl":
             out.append(f'<p style="text-align:center">{inline(b.text, "strong")}</p>')
