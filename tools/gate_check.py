@@ -34,7 +34,7 @@ STRAY_SCRIPTS = re.compile(
 
 def _section(text: str, title: str) -> str:
     """'## title'로 시작하는 절의 본문을 돌려준다. 없으면 빈 문자열."""
-    match = re.search(rf"^##\s*{re.escape(title)}[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.S | re.M)
+    match = re.search(rf"^##\s*(?:\d+\.\s*)?{re.escape(title)}[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.S | re.M)
     return match.group(1) if match else ""
 
 
@@ -82,22 +82,25 @@ def check_research(text: str, category: str = "") -> dict:
         problems.append(f"소스 성격 {len(kinds)}종류 (최소 {MIN_KINDS}종류)")
     if opened and share > MAX_DOMAIN_SHARE:
         problems.append(f"한 도메인({top_site}) 비중 {share:.0%} (절반 이하여야 함)")
-    if "## 용어 정의" not in text:
+    if not _section(text, "용어 정의"):
         problems.append('"용어 정의" 섹션 없음')
     if "비판" not in text and "반론" not in text:
         problems.append("비판·반론 출처나 검색 기록 없음")
-    if any(word in category for word in POLICY_CATEGORIES) and "## 독자 질문" not in text:
+    if any(word in category for word in POLICY_CATEGORIES) and not _section(text, "독자 질문"):
         problems.append('대출 / 정책인데 "독자 질문" 섹션 없음')
     stray = sorted(set(STRAY_SCRIPTS.findall(text)))
     if stray:
         problems.append("깨진 글자 의심: " + "".join(stray[:10]))
+    warnings: list[str] = []
     if len(text) > RESEARCH_SIZE_LIMIT:
-        problems.append(f"research.md {len(text):,}자 (상한 {RESEARCH_SIZE_LIMIT:,}자, 줄여서 다시 쓰게 한다)")
+        # 막지 않는다. 다시 돌리는 비용이 긴 파일보다 크다. 다음 실행의 길이 지침용 기록이다.
+        warnings.append(f"research.md {len(text):,}자 (권장 {RESEARCH_SIZE_LIMIT:,}자 이하)")
 
     needs = [line.strip() for line in text.splitlines() if "[렌더링 필요]" in line or "[문서 필요]" in line]
     return {
         "ok": not problems,
         "problems": problems,
+        "warnings": warnings,
         "opened_sources": len(opened),
         "kinds": sorted(kinds),
         "grades": dict(Counter(s["grade"] for s in opened)),
@@ -111,28 +114,36 @@ def check_research(text: str, category: str = "") -> dict:
 VERDICT = re.compile(r"\b(PASS|FAIL)\b")
 
 
+def _heading_verdicts(text: str) -> list[str]:
+    """제목 줄(#)마다 첫 PASS/FAIL 하나씩. 'PASS (1차 FAIL → …)'는 PASS로 센다."""
+    found = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            m = VERDICT.search(line)
+            if m:
+                found.append(m.group(1))
+    return found
+
+
 def check_factcheck(text: str) -> dict:
     problems: list[str] = []
-    verdict_lines = [ln.strip() for ln in text.splitlines() if "판정" in ln and VERDICT.search(ln)]
-    verdicts = [VERDICT.search(ln).group(1) for ln in verdict_lines]
-    image_part = text.split("이미지 검수", 1)[1] if "이미지 검수" in text else ""
-    text_verdict = verdicts[0] if verdicts else None
-    image_verdict = None
-    if image_part:
-        found = VERDICT.findall(image_part)
-        image_verdict = found[-1] if found else None
+    head, _, image_part = text.partition("이미지 검수")
+    text_verdicts = _heading_verdicts(head)
+    text_verdict = text_verdicts[-1] if text_verdicts else None
+    image_verdicts = _heading_verdicts("#" + image_part) if image_part else []
+    image_verdict = image_verdicts[-1] if image_verdicts else None
 
     if text_verdict != "PASS":
-        problems.append(f"글 판정이 PASS가 아님 ({text_verdict})")
+        problems.append(f"글 검수 판정이 PASS가 아님 ({text_verdict})")
     if "이미지에 쓸 수 있는 사실" not in text:
         problems.append('"이미지에 쓸 수 있는 사실" 섹션 없음')
     pending = [ln.strip() for ln in text.splitlines() if re.search(r"사람이 확인|확인 필요", ln)]
     # "사람이 확인할 것: 없음" 같은 빈 항목은 미결이 아니다.
-    pending = [ln for ln in pending if not re.search(r"(없음|없다|해당 없음)\s*$", ln)]
+    pending = [ln for ln in pending if not re.search(r"(없음|없다|해당 없음)\W*$", ln)]
     if pending:
         problems.append(f"미결 항목 {len(pending)}줄: {pending[0][:60]}")
     if image_part and image_verdict != "PASS":
-        problems.append(f"이미지 판정이 PASS가 아님 ({image_verdict})")
+        problems.append(f"이미지 검수 판정이 PASS가 아님 ({image_verdict})")
     return {
         "ok": not problems,
         "problems": problems,
