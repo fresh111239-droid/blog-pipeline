@@ -1,9 +1,0 @@
-fastapi
-uvicorn
-jinja2
-python-multipart
-playwright
-pillow
-# 테스트용
-pytest
-httpx
