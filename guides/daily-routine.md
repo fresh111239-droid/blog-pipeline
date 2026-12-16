@@ -115,7 +115,7 @@ output/[YYYY-MM-DD]/
 - 글감(최대 6개)은 서로 의존하지 않으므로 서브에이전트를 동시에 돌려도 된다. 같은 카테고리에서 2개가 올라온 날(예: 게임 2개)은 키워드가 겹치지 않게 글마다 keywords.json의 `main`을 다르게 정한다.
 - 관문 확인, 리사이클 한도, 한도 초과 시 삭제 원칙은 `CLAUDE.md` 그대로다.
 - **사용자 썸네일(`user-images/`)을 쓴다.** 저장소에 올라온 파일이 입력 md와 같이 최신본이므로 `git fetch origin main` 후 `git ls-tree -r origin/main --name-only user-images`로 오늘 날짜(`[YYYY-MM-DD]_…_thumbnail.png`) 파일을 찾아 `git show`나 `git checkout origin/main -- user-images/`로 받는다. 파일명의 주제명은 하이픈이 공백을 대신하는 경우가 많으므로, 글 폴더 이름의 주제 부분은 **그 파일의 주제명(하이픈→공백)을 그대로** 쓴다(예: `2026-12-12_코스트코-실적_thumbnail.png` → `[해외경제] 코스트코 실적`). 매칭된 파일은 image-maker에게 경로를 직접 넘기고 `image-guide.md`의 "사용자가 만든 대표 이미지" 규칙으로 쓴다. 오늘 날짜 파일이 글감 수보다 적으면 있는 것만 쓴다.
-- 외부 이미지는 `CLAUDE.md`의 "외부 이미지 확보"와 `guides/image-guide.md` 7장 조건(공공누리 제1유형·public domain·무료 스톡 사진, 오케스트레이터가 근거 확보)을 채울 때만 더한다. 못 채우면 직접 만든 이미지로 처리한다. 쓴 경우 `images/ext/`와 `ext-sources.md`도 Drive에 올리고 보고.md에 적는다.
+- 외부 이미지는 `CLAUDE.md`의 "외부 이미지 확보"와 `guides/image-guide.md` 7장 조건(공공누리 제1유형·public domain·무료 스톡 사진, 오케스트레이터가 근거 확보)과 7장 C(뉴스 기사 사진, `tools/news_photo.py`)를 채울 때만 더한다. 못 채우면 직접 만든 이미지로 처리한다. 쓴 경우 `images/ext/`와 `ext-sources.md`도 Drive에 올리고 보고.md에 적는다.
 
 ## 6. 이미지 캡처 환경 (클라우드)
 
