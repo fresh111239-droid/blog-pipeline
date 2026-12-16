@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ item.topic.title }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/day/{{ date }}">← {{ date }} 글감 목록</a></p>
+<h1>{{ item.topic.title }}</h1>
+<p class="muted">{{ item.topic.category or "카테고리 없음" }} · {{ item.topic.blog }} · 폴더 <code>{{ folder }}</code></p>
+
+<h2>수집 단계</h2>
+<div class="card">
+  <table>
+    {% for name in steps %}
+      {% set s = status.get("steps", {}).get(name) %}
+      <tr>
+        <td style="width:190px">{{ labels[name] }}</td>
+        <td>
+          {% if s is none %}<span class="skip">{{ "진행 전" if busy else "-" }}</span>
+          {% elif s.ok is none %}<span class="skip">건너뜀</span> · {{ s.summary }}
+          {% elif s.ok %}<span class="ok">성공</span> · {{ s.summary }}
+          {% else %}<span class="bad">실패</span> · {{ s.summary }}{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<h2>키워드</h2>
+<div class="card">
+  {% if keywords %}
+    <p><b>메인 키워드</b> {{ keywords.get("main") or "(없음)" }} <span class="muted">— {{ keywords.get("main_reason", "") }}</span></p>
+    <p class="muted">입력 메모: 주 {{ keywords.get("input_main") or "-" }} · 보조 {{ keywords.get("input_subs", [])|join(", ") or "-" }}</p>
+    {% for q, s in keywords.get("suggest", {}).items() %}
+      <p><b>{{ q }}</b> 자동완성: {{ (s.get("naver", []) + s.get("google", []))|unique|join(" · ") or "없음" }}</p>
+    {% endfor %}
+    {% if keywords.get("related") %}
+      <p><b>관련 지난 글</b></p>
+      <ul class="plain">{% for r in keywords.related %}<li><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a></li>{% endfor %}</ul>
+    {% endif %}
+  {% else %}<p class="muted">아직 없습니다.</p>{% endif %}
+</div>
+
+<h2>네이버 검색 · AI 브리핑</h2>
+<div class="card">
+  {% for q, b in brief.items() %}
+    <p><b>{{ q }}</b>
+      {% if b.get("error") %}<span class="bad">조회 실패</span>
+      {% elif b.get("brief") %}<span class="ok">AI 브리핑 있음</span>{% else %}<span class="skip">AI 브리핑 없음</span>{% endif %}
+    </p>
+    {% if b.get("brief") %}
+      <p class="muted">답: {{ b.brief.get("headline", "") }}<br>소제목: {{ b.brief.get("headings", [])|join(" / ") or "-" }}</p>
+    {% endif %}
+    <p class="muted">상위 제목 공통어: {{ b.get("common_terms", [])|map("first")|join(", ") or "-" }} · 브리핑 단어: {{ b.get("brief_terms", [])|join(", ") or "-" }}</p>
+  {% else %}<p class="muted">아직 없습니다.</p>{% endfor %}
+</div>
+
+<h2>원문 페이지 · 첨부 문서</h2>
+{% for p in pages %}
+  <div class="card">
+    <div class="row"><b class="grow">{{ p.name }}</b><a class="btn light" href="{{ p.url }}" target="_blank">전체 보기</a></div>
+    <ul class="plain muted">{% for h in p.head %}<li>{{ h }}</li>{% endfor %}</ul>
+    <pre>{{ p.body }}{% if p.body|length >= 700 %} …{% endif %}</pre>
+  </div>
+{% else %}
+  <div class="card muted">아직 없습니다.</div>
+{% endfor %}
+
+<h2>대표 사진 후보</h2>
+<div class="card photos">
+  {% for src in photos %}<a href="{{ src }}" target="_blank"><img src="{{ src }}" alt="대표 사진 후보"></a>{% else %}<p class="muted">받은 사진이 없습니다.</p>{% endfor %}
+  <p class="muted">사진을 본문에 쓸지는 다음 단계에서 image-guide 7장 C 기준으로 정합니다.</p>
+</div>
+
+<h2>원문 링크</h2>
+<div class="card"><ul class="plain">
+  {% for u in item.topic.links %}<li><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></li>{% else %}<li class="muted">없음</li>{% endfor %}
+</ul></div>
+{% endblock %}
