@@ -207,4 +207,26 @@ def collect_topic(topic: Topic, folder: Path, short_name: str, runner: Runner = 
             on_step(name, result)
     for name in ("keywords.json", "ai_brief.json"):
         _copy_if_absent(sources, folder, name)
+    write_index(sources, topic, queries, results, fetched)
     return results
+
+
+def write_index(sources: Path, topic: Topic, queries: list[str], results: dict[str, StepResult],
+                fetched: str) -> None:
+    """researcher가 먼저 읽을 목록(sources/README.md). 내용은 각 파일에 있다."""
+    keywords = _read_json(sources / "keywords.json")
+    files = sorted(p.relative_to(sources).as_posix() for p in sources.rglob("*")
+                   if p.is_file() and p.name not in ("README.md", "status.json"))
+    lines = [
+        f"# 모은 자료 — {topic.title}", "",
+        f"- 카테고리: {topic.category or '(정하지 못함)'} / 블로그: {topic.blog}",
+        f"- 수집: {fetched} (홈페이지 1단계, AI 없이 도구로 모음)",
+        f"- 검색어: {', '.join(queries) or '-'}",
+        f"- 메인 키워드: {keywords.get('main') or '(없음)'} — {keywords.get('main_reason', '')}",
+        "", DATA_NOTE,
+        "## 단계 결과", "",
+        *(f"- {STEP_LABELS[n]}: {'건너뜀' if r.ok is None else ('성공' if r.ok else '실패')} — {r.summary}"
+          for n, r in results.items()),
+        "", "## 파일", "", *(f"- {f}" for f in files),
+    ]
+    (sources / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
