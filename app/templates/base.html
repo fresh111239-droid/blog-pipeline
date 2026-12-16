@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if busy %}<meta http-equiv="refresh" content="5">{% endif %}
+<title>{% block title %}블로그 작업{% endblock %}</title>
+<style>
+  :root { --ink:#1d2330; --sub:#5b6475; --line:#e3e6ec; --bg:#f6f7f9; --card:#fff;
+          --ok:#1f8a4c; --bad:#c0392b; --skip:#8a93a3; --run:#2563eb; --accent:#24324a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif; color:var(--ink);
+         background:var(--bg); line-height:1.55; }
+  header { background:var(--accent); color:#fff; padding:14px 28px; display:flex; gap:20px; align-items:baseline; }
+  header a { color:#fff; text-decoration:none; font-weight:700; }
+  header span { color:#c9d2e3; font-size:14px; }
+  main { max-width:1080px; margin:0 auto; padding:24px 28px 60px; }
+  h1 { font-size:24px; margin:0 0 6px; } h2 { font-size:18px; margin:28px 0 10px; }
+  .muted { color:var(--sub); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:12px 0; }
+  .row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; min-width:240px; }
+  button, .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px;
+                 font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.light, .btn.light { background:#fff; color:var(--accent); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; background:#eef1f6; color:var(--sub); }
+  .state-done { color:var(--ok); } .state-error { color:var(--bad); }
+  .state-running, .state-queued { color:var(--run); }
+  .bar { height:6px; background:#eef1f6; border-radius:99px; overflow:hidden; width:160px; }
+  .bar i { display:block; height:100%; background:var(--run); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .skip { color:var(--skip); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  td, th { border-bottom:1px solid var(--line); padding:7px 6px; text-align:left; vertical-align:top; }
+  pre { white-space:pre-wrap; background:#f3f5f8; padding:10px 12px; border-radius:8px; font-size:13px; margin:8px 0 0; }
+  .photos img { max-width:320px; max-height:220px; border-radius:8px; border:1px solid var(--line); margin:6px 8px 0 0; }
+  .error { background:#fdecea; color:var(--bad); border-radius:8px; padding:10px 14px; }
+  ul.plain { margin:6px 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header><a href="/">블로그 작업 홈페이지</a><span>1단계 · 자료 수집 (AI 사용 없음)</span></header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>
