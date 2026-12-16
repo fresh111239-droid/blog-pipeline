@@ -131,7 +131,7 @@ def test_folder_name_uses_thumbnail_topic_then_title():
     assert folder_name("대출 / 정책", "개인통관고유부호 갱신, 2027년", "2026-12-16_개인통관고유부호_thumbnail.png") \
         == "[대출·정책] 개인통관고유부호"
     assert folder_name("자동차", "2027 캐스퍼 일렉트릭 278·315·295km, 배터리와 휠", None) \
-        == "[자동차] 2027 캐스퍼 일렉트릭 278·315·295km"
+        == "[자동차] 2027 캐스퍼 일렉트릭"  # 30자를 넘으면 낱말 단위로 자른다
 
 
 def test_folder_name_strips_forbidden_and_limits_length():
