@@ -89,7 +89,7 @@ async def upload(request: Request, file: UploadFile = File(...)) -> RedirectResp
     if not problem and not match:
         problem = "첫 줄에 '# YYYY-MM-DD | ...' 날짜가 없습니다"
     if problem:
-        return RedirectResponse(f"/?error={problem}", status_code=303)
+        return RedirectResponse(f"/?error={quote(problem)}", status_code=303)
     date = match.group(1)
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     (config.UPLOAD_DIR / f"{date}.md").write_text(text, encoding="utf-8")
