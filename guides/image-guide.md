@@ -251,9 +251,22 @@
 2. 사진은 **자르기·어둡게 하기만** 한다. 내용을 바꾸거나 글자·로고를 지우고 새로 쓰지 않는다.
 3. 오케스트레이터가 사진을 Read로 직접 열어 확인하고, 아래 가운데 하나라도 있으면 쓰지 않는다: **얼굴이 또렷이 식별되는 사람**(초상권), 사건·사고 피해 장면, 매체 워터마크·크레딧이 사진에 박힌 것, 읽히는 글자(간판·서류·화면). 제품·차량·시설·풍경·사물 장면을 먼저 고른다.
 4. **사진이 글의 사실을 증명하는 것처럼 쓰지 않는다.** 글 주제의 실제 현장·사례 사진이 아닌 일반 장면(예: 겨울 전기차 충전)이면 출처 줄에 장면을 적는다(`사진 더위드카(전기차 충전 장면)`). 수치·날짜·사실은 카드의 글자로만 전하고, 그 글자는 research.md 검증 표시를 따른다.
-5. 한 사진은 이미지 한 장에만 쓴다. 한 글의 **본문 이미지 중 뉴스 사진은 3개까지**다(대표 이미지는 사용자 썸네일).
+5. 한 사진은 이미지 한 장에만 쓴다. **기본값(2026-12-16 사용자 지시 "이런 느낌으로 가자")**: 사진을 확보할 수 있으면 본문 이미지 중 **2~3장은 사진형**으로 만든다(표·체크리스트처럼 글자가 많은 이미지는 직접 그린 카드로 둔다). 뉴스 사진은 **본문 이미지 3개까지**다(대표 이미지는 사용자 썸네일).
 6. 출처 줄: `사진 [매체명]`(장면 설명이 필요하면 괄호로 덧붙임). 28px 이상, 출처 줄이 두 줄이 돼도 카드 요소와 겹치지 않아야 한다.
-7. 쓰는 모양: 위쪽에 사진 띠(1080px 폭, 높이 약 660px)를 깔고 위에서 아래로 어두운 그라데이션(`rgba(20,28,44,.85)`→0)을 얹어 태그·제목이 읽히게 한다. 아래는 흰 바탕의 데이터 카드다. 사진 띠 위에서는 사진을 `center` 안에서 주제에 맞게 자른다.
+7. 쓰는 모양(**표준 코드**): 위쪽에 사진 띠(1080px 폭, 높이 660px)를 깔고 위에서 아래로 어두운 그라데이션을 얹어 태그·제목이 읽히게 한다. 아래는 흰 바탕의 데이터 카드다. 색은 이 장의 카테고리 색 표를 따른다(`--c` 주색, `--bg` 연한색, `--dk` 진한색). 사진 위치는 `background-position`으로 주제 부분이 보이게 맞춘다.
+   ```html
+   <style>
+   .frame{position:relative;width:1080px;height:1350px;background:#fff;border:1px solid #e3e5f0;overflow:hidden}
+   .photo{position:absolute;left:0;top:0;width:1080px;height:660px;background:url(../ext/news-1.jpg) center 40%/cover}
+   .shade{position:absolute;left:0;top:0;width:1080px;height:660px;background:linear-gradient(180deg,rgba(20,28,44,.85) 0%,rgba(20,28,44,.5) 40%,rgba(20,28,44,0) 70%)}
+   .tag{position:absolute;left:72px;top:72px;background:var(--bg);color:var(--dk);font-weight:700;font-size:30px;padding:10px 26px;border-radius:999px}
+   h1{position:absolute;left:72px;right:72px;top:140px;font-size:64px;line-height:1.25;font-weight:800;color:#fff;letter-spacing:-1px;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+   .body{position:absolute;left:72px;right:72px;top:700px}  /* 카드 줄: 패딩 28px, 간격 16px, 4줄 이내 */
+   .src{position:absolute;left:72px;bottom:72px;max-width:760px;font-size:28px;color:#8a8ca3;line-height:1.35}
+   .wm{position:absolute;right:72px;bottom:72px;font-size:28px;font-weight:700;color:#8a8ca3;opacity:.8}
+   </style>
+   ```
+   카드 영역(`.body`)은 `top:700px`에서 시작해 **약 1190px 아래로 내려가지 않게** 한다(출처 줄이 두 줄이면 1200px 부근에서 시작해 겹친다). 캡처 뒤 이미지를 열어 겹침을 눈으로 확인한다.
 8. 맞는 사진이 없거나 받지 못하면 건너뛰고 직접 만든 이미지로 처리한다(리사이클 아님).
 
 ### 확보 방법 (A, B 공통)
