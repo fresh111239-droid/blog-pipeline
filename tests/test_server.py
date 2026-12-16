@@ -23,7 +23,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "USER_IMAGES", tmp_path / "user-images")
     submitted = []
     monkeypatch.setattr(server.jobs, "submit", lambda date, i: submitted.append((date, i)) or True)
-    c = TestClient(server.app)
+    monkeypatch.setattr(server.jobs, "has_pending", lambda date: False)
+    c = TestClient(server.app, base_url="http://127.0.0.1:8000")
     c.submitted = submitted
     return c
 
