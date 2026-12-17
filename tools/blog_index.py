@@ -5,7 +5,8 @@ Usage:
   python tools/blog_index.py related KEYWORDS_JSON --category 게임 [--title "초안 제목"] [--limit 2]
 
 `related` picks earlier posts of the SAME blog (moneyindex or 그게 좀 궁금해서, chosen by category) that
-share at least two words with the new post's keywords, writes them to keywords.json as
+share at least two words with the new post's keywords (up to 3). When none share enough words it falls back to
+the newest posts of the SAME CATEGORY (up to 3, 2026-12-17), writes them to keywords.json as
 `related: [{"title", "url"}]` and prints them. The writer then adds the plain `[title](url)` lines (no lead-in phrase)
 (style-guide 8-4-1) and post_stats checks that every listed link is in the draft.
 If the RSS cannot be read and there is no cache, `related` is empty and the post goes without links.
@@ -127,7 +128,7 @@ def shared_terms(wanted: list[str], post: dict) -> list[str]:
 
 
 def related_posts(posts: list[dict], words: list[str], category: str = "", exclude: tuple = (),
-                  limit: int = 2) -> list[dict]:
+                  limit: int = 3) -> list[dict]:
     """Earlier posts sharing at least MIN_SHARED words with `words`, best match first (ties: newest)."""
     known = known_stems(words)
     wanted = list(dict.fromkeys(t for w in words for t in tokenize(w, known)))
@@ -141,6 +142,19 @@ def related_posts(posts: list[dict], words: list[str], category: str = "", exclu
             scored.append((len(shared) + bonus, post["published"], post, shared))
     scored.sort(key=lambda s: (s[0], s[1]), reverse=True)
     return [{"title": p["title"], "url": p["url"], "shared": shared} for _, _, p, shared in scored[:limit]]
+
+
+def category_key(name: str) -> str:
+    """Category names compared without spaces, slashes and dots ('대출 / 정책' == '대출·정책')."""
+    return re.sub(r"[\s/·.]", "", name or "")
+
+
+def category_posts(posts: list[dict], category: str, exclude: tuple = (), limit: int = 3) -> list[dict]:
+    """Newest posts of the same category, used when no earlier post is related by words."""
+    wanted = category_key(category)
+    same = [p for p in posts if p["url"] not in exclude and category_key(p.get("category", "")) == wanted]
+    same.sort(key=lambda p: p["published"], reverse=True)
+    return [{"title": p["title"], "url": p["url"], "shared": []} for p in same[:limit]]
 
 
 def cmd_related(args) -> int:
@@ -157,12 +171,19 @@ def cmd_related(args) -> int:
     if args.title:
         words.append(args.title)
     found = related_posts(posts, [w for w in words if w], args.category, limit=args.limit)
+    by_category = False
+    if not found:
+        found = category_posts(posts, args.category, limit=args.limit)
+        by_category = bool(found)
     keywords["related"] = [{"title": f["title"], "url": f["url"]} for f in found]
     path.write_text(json.dumps(keywords, ensure_ascii=False, indent=1), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     print(f"블로그: {blog} (글 {len(posts)}개, 조회 {index['fetched']})", *(f"오류: {e}" for e in index["errors"].values()))
     for f in found:
-        print(f"- {f['title']}\n  {f['url']}  (겹친 말: {', '.join(f['shared'])})")
+        reason = f"겹친 말: {', '.join(f['shared'])}" if f["shared"] else f"같은 카테고리({args.category})"
+        print(f"- {f['title']}\n  {f['url']}  ({reason})")
+    if by_category:
+        print("연관 글이 없어 같은 카테고리 최신 글로 대신했다")
     if not found:
         print("관련 글 없음: 글에 관련 글 줄을 넣지 않는다")
     return 0
@@ -176,7 +197,7 @@ def main() -> int:
     related.add_argument("keywords", help="keywords.json of the new post")
     related.add_argument("--category", required=True)
     related.add_argument("--title", default="")
-    related.add_argument("--limit", type=int, default=2)
+    related.add_argument("--limit", type=int, default=3)
     args = parser.parse_args()
     if args.command == "refresh":
         sys.stdout.reconfigure(encoding="utf-8")
