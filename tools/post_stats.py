@@ -9,7 +9,7 @@ that the hashtag line has HASHTAG_COUNT tags that all appear in the title or bod
 (style-guide 0·5장).
 Keyword map: keywords.json next to the draft (main + 2~3 subs chosen from
 autocomplete, tools/keyword_suggest.py). The main keyword must open the title
-(first 10 chars, once), appear in the intro and 3~9 times in the body; each sub
+(first 10 chars, once), appear in the intro and 2~6 times in the body; each sub
 must appear and at least one 소제목 must carry the main or a sub keyword.
 A missing keywords.json is a problem.
 Prints one JSON object and exits 1 when a limit is broken, so the
@@ -21,8 +21,8 @@ import re
 import sys
 from pathlib import Path
 
-BODY_MIN = 3000  # 2026-12-12 사용자 결정: 본문 3,000자 이상
-BODY_MAX = 3500  # 2026-12-12 사용자 결정: 상한 3,500자
+BODY_MIN = 2000  # 2026-12-18 사용자 결정: 본문 2,000자 이상 (이전 3,000자)
+BODY_MAX = 2500  # 2026-12-18 사용자 결정: 상한 2,500자 (이전 3,500자)
 IMAGES_MAX = 10
 BOLD_MAX = 8
 BOLD_SPAN_MAX = 30
@@ -30,11 +30,11 @@ HL_MAX = 4
 HL_SPAN_MAX = 60
 SECTIONS_MIN = 3
 SECTIONS_MAX = 4
-# seo-guide 2-2·4-2: main keyword in the title's first 10 chars, 3~9 times in the body
-# (10+ is the 반복 의심 line), 2~3 sub keywords from autocomplete.
+# seo-guide 2-2·4-2: main keyword in the title's first 10 chars, 2~6 times in the body (2026-12-18: the body
+# is 2,000~2,500 chars now; 7+ is the 반복 의심 line), 2~3 sub keywords from autocomplete.
 TITLE_KEYWORD_POS = 10
-KEYWORD_USES_MIN = 3
-KEYWORD_USES_MAX = 9
+KEYWORD_USES_MIN = 2
+KEYWORD_USES_MAX = 6
 SUBS_MIN = 2
 SUBS_MAX = 3
 # seo-guide 4-4: words top blogs share (`common`), words the AI 브리핑 uses (`brief`), earlier posts to link (`related`).

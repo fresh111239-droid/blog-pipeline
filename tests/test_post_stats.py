@@ -25,53 +25,53 @@ def make_post(body_chars: int, bolds: int = 0, sections: int = 3,
 
 
 def test_within_limits_passes():
-    result = stats(make_post(3300, bolds=3))
+    result = stats(make_post(2200, bolds=3))
     assert result["ok"], result["problems"]
 
 
 def test_too_long_fails():
-    result = stats(make_post(4500))
+    result = stats(make_post(3000))
     assert not result["ok"]
     assert any("본문" in p for p in result["problems"])
 
 
 def test_sources_images_and_headings_not_counted():
-    result = stats(make_post(3300))
-    assert result["body_chars"] < 3400
+    result = stats(make_post(2200))
+    assert result["body_chars"] < 2300
     assert result["sections"] == 3
 
 
 def test_too_many_or_long_bolds_fail():
-    result = stats(make_post(3300, bolds=9))
+    result = stats(make_post(2200, bolds=9))
     assert any("굵게" in p for p in result["problems"])
-    long_bold = make_post(3300).replace("참고 출처", "**" + "다" * 31 + "**\n참고 출처")
+    long_bold = make_post(2200).replace("참고 출처", "**" + "다" * 31 + "**\n참고 출처")
     assert any("30자" in p for p in stats(long_bold)["problems"])
 
 
 def test_too_many_sections_fail():
-    result = stats(make_post(3300, sections=6))
+    result = stats(make_post(2200, sections=6))
     assert any("소제목" in p for p in result["problems"])
 
 
 def test_short_body_fails():
-    result = stats(make_post(1200))
+    result = stats(make_post(1500))
     assert not result["ok"]
-    assert any("3000" in p for p in result["problems"])
+    assert any("2000" in p for p in result["problems"])
 
 
 def test_source_without_link_fails():
-    result = stats(make_post(3300, source="- 기관, 자료명 (2026년 12월 9일)"))
+    result = stats(make_post(2200, source="- 기관, 자료명 (2026년 12월 9일)"))
     assert not result["ok"]
     assert any("링크" in p for p in result["problems"])
 
 
 def test_missing_sources_section_fails():
-    text = make_post(3300).split("참고 출처")[0]
+    text = make_post(2200).split("참고 출처")[0]
     assert any("참고 출처" in p for p in stats(text)["problems"])
 
 
 def test_highlight_markers_not_counted_and_limits():
-    base = make_post(3300)
+    base = make_post(2200)
     marked = base.replace("가" * 600, "가" * 570 + "==" + "나" * 30 + "==", 1)
     assert stats(marked)["body_chars"] == stats(base)["body_chars"]
     assert stats(marked)["highlight_count"] == 1
@@ -81,17 +81,17 @@ def test_highlight_markers_not_counted_and_limits():
     assert any("형광펜" in p for p in stats(too_long)["problems"])
 
 
-def test_minimum_is_3000_chars():
-    # 2026-12-12 사용자 결정: 본문 3,000자 이상 3,500자 이하
-    short = stats(make_post(2700))
-    assert any("3000" in p for p in short["problems"])
-    assert stats(make_post(3000))["ok"], stats(make_post(3000))["problems"]
-    assert stats(make_post(3450))["ok"], stats(make_post(3450))["problems"]
-    assert any("3500" in p for p in stats(make_post(3600))["problems"])
+def test_body_must_be_2000_to_2500_chars():
+    # 2026-12-18 사용자 결정: 본문 2,000자 이상 2,500자 이하
+    short = stats(make_post(1800))
+    assert any("2000" in p for p in short["problems"])
+    assert stats(make_post(2000))["ok"], stats(make_post(2000))["problems"]
+    assert stats(make_post(2450))["ok"], stats(make_post(2450))["problems"]
+    assert any("2500" in p for p in stats(make_post(2700))["problems"])
 
 
 def test_more_than_ten_images_fails():
-    post = make_post(3300).replace(
+    post = make_post(2200).replace(
         "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 12)) + "\n참고 출처", 1)
     result = stats(post)
     assert result["images"] == 11
@@ -99,37 +99,37 @@ def test_more_than_ten_images_fails():
 
 
 def test_hashtags_must_be_ten():
-    result = stats(make_post(3300, tags=" ".join(f"#{w}" for w in TAG_WORDS[:9])))
+    result = stats(make_post(2200, tags=" ".join(f"#{w}" for w in TAG_WORDS[:9])))
     assert result["hashtags"] == 9
     assert any("해시태그 9개" in p for p in result["problems"])
-    assert any("해시태그" in p for p in stats(make_post(3300, tags=""))["problems"])
+    assert any("해시태그" in p for p in stats(make_post(2200, tags=""))["problems"])
 
 
 def test_hashtag_must_appear_in_text_ignoring_spaces():
-    spaced = make_post(3300).replace("주택금융공사", "주택 금융공사", 1)
+    spaced = make_post(2200).replace("주택금융공사", "주택 금융공사", 1)
     assert stats(spaced)["ok"], stats(spaced)["problems"]
-    outside = make_post(3300, tags=TAGS.replace("#만기", "#부동산투자"))
+    outside = make_post(2200, tags=TAGS.replace("#만기", "#부동산투자"))
     assert any("부동산투자" in p for p in stats(outside)["problems"])
 
 
 def test_hashtag_ignores_punctuation_and_allows_two_body_words():
-    hyphen = make_post(3300, tags=TAGS.replace("#만기", "#GMR001")).replace("만기", "GMR-001", 1)
+    hyphen = make_post(2200, tags=TAGS.replace("#만기", "#GMR001")).replace("만기", "GMR-001", 1)
     assert stats(hyphen)["ok"], stats(hyphen)["problems"]
-    joined = make_post(3300, tags=TAGS.replace("#만기", "#금리조건"))
+    joined = make_post(2200, tags=TAGS.replace("#만기", "#금리조건"))
     assert stats(joined)["ok"], stats(joined)["problems"]
-    ticker = make_post(3300, tags=TAGS.replace("#만기", "#PLTR"))
+    ticker = make_post(2200, tags=TAGS.replace("#만기", "#PLTR"))
     assert any("PLTR" in p for p in stats(ticker)["problems"])
 
 
 def test_relative_dates_fail():
     for word in ("어제", "이번 주", "지난달", "올해", "지난 4일", "내일"):
-        post = make_post(3300).replace("가" * 20, f"{word} 발표가 있었다", 1)
+        post = make_post(2200).replace("가" * 20, f"{word} 발표가 있었다", 1)
         assert any("상대 날짜" in p for p in stats(post)["problems"]), word
 
 
 def test_relative_date_lookalikes_pass():
     for phrase in ("국민내일배움카드", "2026년 12월 4일", "전년 동기 대비", "같은 기간"):
-        post = make_post(3300).replace("가" * 20, phrase, 1)
+        post = make_post(2200).replace("가" * 20, phrase, 1)
         assert stats(post)["ok"], (phrase, stats(post)["problems"])
 
 
@@ -142,7 +142,7 @@ def make_kw_post(title: str = "보금자리론 금리 4.2%, 신청 조건은?",
                  intro: str = "보금자리론 금리는 4.2%다.", uses: int = 3,
                  heads: tuple = ("신청은 어디서 하나", "소득 기준은", "만기는")) -> str:
     parts = ["# " + title, "", intro, ""]
-    per = 3300 // len(heads)
+    per = 2200 // len(heads)
     for i, head in enumerate(heads):
         parts.append(f"▍{i + 1}. {head}")
         word = "보금자리론은 금리 신청 " if i < uses else ""
@@ -177,8 +177,9 @@ def test_main_keyword_in_intro():
 
 
 def test_main_keyword_count_in_body():
-    # intro 1 + uses: 3~9 passes, 2 or 10+ fails
-    assert any("2회" in p for p in kw_problems(make_kw_post(uses=1)))
+    # 2026-12-18: intro 1 + uses -> 2~6 passes, 1 or 7+ fails
+    assert any("1회" in p for p in kw_problems(make_kw_post(uses=0)))
+    assert kw_problems(make_kw_post(uses=1)) == []
     many = make_kw_post().replace("가" * 40, "보금자리론" * 7, 1)
     assert any("11회" in p for p in kw_problems(many))
 
@@ -222,7 +223,7 @@ def test_missing_keywords_file_is_a_problem(tmp_path):
 
 
 def test_ten_images_passes():
-    post = make_post(3300).replace(
+    post = make_post(2200).replace(
         "참고 출처", "\n".join(f"![이미지](./images/body-{i}.png)" for i in range(2, 11)) + "\n참고 출처", 1)
     result = stats(post)
     assert result["images"] == 10 and result["ok"], result["problems"]

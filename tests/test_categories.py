@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from build_upload import CATEGORIES, LEGACY_CATEGORIES, canonical_category  # noqa: E402
 
-COUNT_WORDS = {5: "다섯", 6: "여섯", 7: "일곱", 8: "여덟", 9: "아홉", 10: "열", 14: "열네"}
+COUNT_WORDS = {5: "다섯", 6: "여섯", 7: "일곱", 8: "여덟", 9: "아홉", 10: "열", 14: "열네", 16: "열여섯"}
 
 # 2026-12-12 사용자 안내: 그게 좀 궁금해서 블로그는 아홉 카테고리 중 그날 핫한 3개 글감을 올린다.
 BLOG2_CATEGORIES = ("게임", "애니", "방송", "자동차", "스포츠", "AI", "만화", "건강", "연예")
@@ -50,7 +50,8 @@ def test_category_count_word_is_current(rel):
     text = read(rel)
     word = COUNT_WORDS[len(CATEGORIES)]
     assert f"{word} 개" in text, f"{rel}에 '카테고리는 {word} 개'가 없다"
-    stale = [w for n, w in COUNT_WORDS.items() if n != len(CATEGORIES) and f"{w} 개에 없는" in text]
+    stale = [w for n, w in COUNT_WORDS.items()
+             if n != len(CATEGORIES) and w not in word and f"{w} 개에 없는" in text]  # "여섯"은 "열여섯" 안에 있다
     assert not stale, f"{rel}에 옛 개수 표현: {stale}"
 
 
