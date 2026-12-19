@@ -54,6 +54,11 @@ RELATIVE_DATE_RE = re.compile(
     r"(?<![가-힣])(?:오늘|어제|그저께|그제|내일(?!배움)|모레|금주|올해|작년|내년|지난해"
     r"|(?:이번|지난|다음)\s?(?:주|달)|지난\s\d{1,2}일)")
 
+# style-guide 1-6 (2026-12-19): write only what was confirmed; drop "not confirmed" sentences.
+UNCONFIRMED_RE = re.compile(
+    r"확인(?:되지|하지)\s?(?:않|못)|확인할\s?수\s?없|공개(?:되지|하지)\s?않았|밝히지\s?않았"
+    r"|나와\s?있지\s?않|알려지지\s?않았")
+
 
 def body_lines(text: str) -> list[str]:
     lines = text.splitlines()
@@ -273,6 +278,15 @@ def source_problems(text: str) -> list[str]:
     return []
 
 
+def unconfirmed_problems(text: str) -> list[str]:
+    body = plain_text([title_line(text)] + body_lines(text))
+    sentences = [part.strip() for part in re.split(r"(?<=[.?!])\s+|\n", body) if UNCONFIRMED_RE.search(part)]
+    if not sentences:
+        return []
+    shown = " / ".join(sentence[:40] for sentence in sentences[:3])
+    return [f"미확인 문장 {len(sentences)}개: {shown} (확인한 내용만 쓰고 이 문장은 뺀다)"]
+
+
 def stats(text: str, keywords: dict | None = None) -> dict:
     """Measure a draft. Keyword rules run only when a keyword map is given."""
     body = body_lines(text)
@@ -305,6 +319,7 @@ def stats(text: str, keywords: dict | None = None) -> dict:
     problems += source_problems(text)
     problems += hashtag_problems(text)
     problems += relative_date_problems(text)
+    problems += unconfirmed_problems(text)
     if keywords is not None:
         kw_problems, kw_notes = keyword_problems(text, keywords)
         problems += kw_problems

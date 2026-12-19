@@ -270,3 +270,16 @@ def test_related_list_format_and_limit():
     assert any("related" in p for p in kw_problems(make_kw_post(), bad))
     many = [{"title": f"글 {i}", "url": f"https://blog.naver.com/econote-333/22450000000{i}"} for i in range(3)]
     assert any("2개" in p for p in kw_problems(with_related(make_kw_post(), many), {**KW, "related": many}))
+
+
+def test_unconfirmed_sentences_fail():
+    # 2026-12-19 사용자 결정: 확인 못 한 내용은 쓰지 않는다
+    for phrase in ("시행일은 확인되지 않았다.", "조건은 확인하지 못했다.", "금리는 공개되지 않았다.",
+                   "회사는 이유를 밝히지 않았다.", "세부 내용은 나와 있지 않다."):
+        post = make_post(2200).replace("가" * 20, phrase, 1)
+        assert any("미확인 문장" in p for p in stats(post)["problems"]), phrase
+
+
+def test_confirmed_future_plan_passes():
+    post = make_post(2200).replace("가" * 30, "국토교통부는 세부 기준을 2027년 1월 발표한다고 밝혔다.", 1)
+    assert stats(post)["ok"], stats(post)["problems"]
