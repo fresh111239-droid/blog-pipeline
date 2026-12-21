@@ -79,9 +79,9 @@ def test_build_writes_both_files(tmp_path):
     assert report["naver_body_bytes"] > 0
     naver_body = naver.split('<div id="body">', 1)[1].split("</div></div>")[0]
     assert "class=" not in naver_body and not re.search(r"<h[1-6]", naver_body)
-    assert "<b>-0.01%</b>" in naver_body and "#서울아파트" in naver_body
+    assert '<b><span style="color:#1f5fbf">-0.01%</span></b>' in naver_body and "#서울아파트" in naver_body
     tistory_body = tistory.split('<div id="body">', 1)[1]
-    assert "<h2>1. 지역별 변동률</h2>" in tistory_body and "<strong>-0.01%</strong>" in tistory_body
+    assert ">1. 지역별 변동률</h2>" in tistory_body and '<strong><span style="color:#1f5fbf">-0.01%</span></strong>' in tistory_body
     assert "#서울아파트" not in tistory_body
     assert "서울아파트, 한국부동산원, 아파트전세" in tistory
 
@@ -102,9 +102,11 @@ def test_highlight_and_numbered_list_render(tmp_path):
     assert "==" not in naver and "==" not in tistory
     assert '<span style="background-color:#E4F7BE">서울은 한 주 만에 하락으로 돌아섰다.</span>' in naver
     assert "text-align:center" in naver.split("서울은 한 주 만에")[0].rsplit("<p", 1)[1]
-    assert '<mark style="background-color:#E4F7BE;color:inherit">서울은 한 주 만에 하락으로 돌아섰다.</mark>' in tistory
-    assert "① <b>서울</b>: -0.01%였다." in naver and "② <b>경기</b>: 0.02% 올랐다." in naver
-    assert "<ol><li><strong>서울</strong>: -0.01%였다.</li><li><strong>경기</strong>" in tistory
+    hl_p = tistory.split("서울은 한 주 만에 하락으로 돌아섰다.</p>")[0].rsplit("<p", 1)[1]
+    assert "background-color:#E4F7BE" in hl_p and "<mark" not in hl_p
+    assert '<b>①</b></span> <b><span style="color:#1f5fbf">서울</span></b>: -0.01%였다.' in naver
+    assert '<b>②</b></span> <b><span style="color:#1f5fbf">경기</span></b>: 0.02% 올랐다.' in naver
+    assert '<ol style="' in tistory and '<strong><span style="color:#1f5fbf">서울</span></strong>: -0.01%였다.</li>' in tistory
 
 
 def test_build_reports_its_own_checks(tmp_path):
@@ -202,3 +204,21 @@ def test_related_link_line_only_in_naver_file(tmp_path):
     assert link in naver
     assert link not in tistory
     assert "일반 정보다" in tistory  # 다른 문장은 그대로
+
+
+def test_readability_rendering():
+    # 2026-12-21 사용자 결정: 문장마다 줄바꿈, 출처 괄호 줄은 작은 회색, 티스토리 간격은 본문에 직접, 네이버 소제목 막대는 검은색
+    from build_upload import naver_body, tistory_body, parse, sentences, LABEL_RE
+    md = "# 제목\n\n▍1. 소제목\n\n첫 문장이다. **굵은 말. 이어진다.** 둘째 문장이다.\n\n(BLS, 2026년 12월 10일)\n\n- 뉴욕(동부시간): 오전 8시 30분이다.\n"
+    blocks = parse(md)
+    assert sentences("첫 문장이다. **굵은 말. 이어진다.** 둘째 문장이다.") == [
+        "첫 문장이다.", "**굵은 말. 이어진다.** 둘째 문장이다."]
+    naver = naver_body(blocks, Path("."))
+    assert "font-size:22px" in naver and "▍1. 소제목" in naver and "▍</span>" not in naver
+    assert ">첫 문장이다.</p><p" in naver
+    assert "font-size:13px" in naver.split("(BLS, 2026년 12월 10일)")[0].rsplit("<p", 1)[1]
+    assert "<b>뉴욕(동부시간)</b>: 오전 8시 30분이다." in naver
+    tistory = tistory_body(blocks, Path("."), None, "제목")
+    assert '<p style="margin:0 0 28px;line-height:1.9">첫 문장이다.<br>' in tistory
+    assert '<h2 style="margin:64px 0 24px' in tistory
+    assert LABEL_RE.match("**서울**: 값") is None

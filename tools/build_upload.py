@@ -157,9 +157,34 @@ def _highlight(bold_tag: str, inner: str) -> str:
     return f'<mark style="background-color:{HIGHLIGHT};color:inherit">{inner}</mark>'
 
 
+ACCENT = "#1f5fbf"  # 굵게 강조색·소제목 막대 (2026-12-21 가독성 개선)
+SRC_NOTE_RE = re.compile(r"^\((?:[^()]|\([^()]*\))+\)$")  # 문단 전체가 (출처, 날짜) 괄호면 작은 회색 글씨
+SENTENCE_END_RE = re.compile(r"(?<=다\.)\s+")
+LABEL_RE = re.compile(r"^(?P<label>[^:：*=\[]{1,20})[:：]\s+(?P<rest>.+)$")
+
+
+def sentences(text: str) -> list[str]:
+    """Split a paragraph after each "~다." so every sentence starts on its own line.
+    A split inside **bold** or ==highlight== is undone so the markers stay paired."""
+    parts: list[str] = []
+    for piece in SENTENCE_END_RE.split(text):
+        if parts and (parts[-1].count("**") % 2 or parts[-1].count("==") % 2):
+            parts[-1] += " " + piece
+        else:
+            parts.append(piece)
+    return [p for p in parts if p]
+
+
+def labeled(text: str, bold_tag: str) -> str:
+    """List item "뉴욕(동부시간): ..." -> the label before the colon in plain bold."""
+    if m := LABEL_RE.match(text):
+        return f"<{bold_tag}>{html.escape(m.group('label'), quote=False)}</{bold_tag}>: {inline(m.group('rest'), bold_tag)}"
+    return inline(text, bold_tag)
+
+
 def inline(text: str, bold_tag: str) -> str:
     out = html.escape(text, quote=False)
-    out = re.sub(r"\*\*(.+?)\*\*", rf"<{bold_tag}>\1</{bold_tag}>", out)
+    out = re.sub(r"\*\*(.+?)\*\*", rf'<{bold_tag}><span style="color:{ACCENT}">\1</span></{bold_tag}>', out)
     out = re.sub(r"==(.+?)==", lambda m: _highlight(bold_tag, m.group(1)), out)
     return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', out)
 
@@ -281,7 +306,8 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
 
     def flush_summary():
         if summary_run:
-            out.extend([_box("".join(_np(inline(s, "b")) for s in summary_run), "#f7f7f7", "#bbbbbb"), BLANK])
+            head = _np(f'<span style="color:{ACCENT}">한눈에 보기</span>', 15, True)
+            out.extend([_box(head + "".join(_np(inline(s, "b")) for s in summary_run), "#f4f7fc", ACCENT), BLANK, BLANK])
             summary_run.clear()
 
     for b in blocks:
@@ -292,24 +318,30 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
         if b.kind == "summary":
             summary_run.append(b.text)
         elif b.kind == "h2":
-            out += [BLANK, BLANK, _np(inline(b.text, "b"), 24, True), BLANK]
+            # 소제목 막대는 검은색(글자색)으로 둔다 (2026-12-21 사용자 결정)
+            out += [BLANK, BLANK, _np(inline(b.text, "b"), 22, True), BLANK]
         elif b.kind == "h3":
             out += [_np(inline(b.text, "b"), 19, True), BLANK]
-        elif b.kind in ("p", "list"):
-            texts = [b.text] if b.kind == "p" else [f"· {t}" for t in b.rows]
-            out += [_np(inline(t, "b")) for t in texts] + [BLANK]
+        elif b.kind == "p" and SRC_NOTE_RE.match(b.text):
+            out += [_np(inline(b.text, "b"), 13, color=GRAY), BLANK]
+        elif b.kind == "p":
+            out += [_np(inline(t, "b")) for t in sentences(b.text)] + [BLANK]
+        elif b.kind == "list":
+            out += [_np("· " + labeled(t, "b")) for t in b.rows] + [BLANK]
         elif b.kind == "hl":
-            out += [BLANK, _np(inline(b.text, "b"), 17, align="center"), BLANK]
+            out += [BLANK, _np("<b>" + inline(b.text, "b") + "</b>", 17, align="center"), BLANK, BLANK]
         elif b.kind == "olist":
-            out += [_np(inline(f"{CIRCLED[n] if n < len(CIRCLED) else str(n + 1) + '.'} {t}", "b"))
-                    for n, t in enumerate(b.rows)] + [BLANK]
+            for n, t in enumerate(b.rows):
+                num = f'<span style="color:{ACCENT}"><b>{CIRCLED[n] if n < len(CIRCLED) else str(n + 1) + "."}</b></span>'
+                out += [_np(f"{num} {labeled(t, 'b')}")]
+            out.append(BLANK)
         elif b.kind == "table":
             out += [_table(b.rows, "b"), BLANK]
         elif b.kind == "image":
-            out += [BLANK, f'<p style="margin:0;text-align:center"><img src="{data_uri(folder, b.src)}" alt="{html.escape(b.text)}" style="max-width:100%"></p>']
+            out += [BLANK, BLANK, f'<p style="margin:0;text-align:center"><img src="{data_uri(folder, b.src)}" alt="{html.escape(b.text)}" style="max-width:100%"></p>']
             if b.caption:
                 out.append(_np(inline(b.caption, "b"), 13, color=GRAY, align="center"))
-            out.append(BLANK)
+            out += [BLANK, BLANK]
         elif b.kind == "warn":
             out += [_box(_np(inline(b.text, "b"), 15), "#fff8e1", "#f0b400"), BLANK]
         elif b.kind == "note":
@@ -328,15 +360,26 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
 
 # ---------- Tistory: semantic HTML, the skin decides fonts ----------
 
+T_P = "margin:0 0 28px;line-height:1.9"
+T_FIG = "margin:48px 0;text-align:center"
+T_IMG = "max-width:100%;height:auto"
+T_LIST = "margin:0 0 28px;padding-left:24px;line-height:1.9"
+T_LI = "margin:0 0 8px"
+
+
 def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: str) -> str:
+    """Tistory body. Spacing is written inline: the editor drops the preview page's CSS,
+    so without it paragraphs and images sit flush against each other (2026-12-21)."""
     out: list[str] = []
     if thumb:
-        out.append(f'<figure><img src="{data_uri(folder, thumb)}" alt="{html.escape(title)}"></figure>')
+        out.append(f'<figure style="{T_FIG}"><img src="{data_uri(folder, thumb)}" alt="{html.escape(title)}" style="{T_IMG}"></figure>')
     summary_run: list[str] = []
 
     def flush_summary():
         if summary_run:
-            out.append("<blockquote>" + "".join(f"<p>{inline(s, 'strong')}</p>" for s in summary_run) + "</blockquote>")
+            out.append(f'<blockquote style="margin:0 0 44px;padding:18px 22px;border-left:4px solid {ACCENT};background-color:#f4f7fc">'
+                       f'<p style="margin:0 0 8px;font-weight:bold;color:{ACCENT}">한눈에 보기</p>'
+                       + "".join(f'<p style="margin:4px 0;line-height:1.8">{inline(s, "strong")}</p>' for s in summary_run) + "</blockquote>")
             summary_run.clear()
 
     for b in blocks:
@@ -347,34 +390,42 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
         if b.kind == "summary":
             summary_run.append(b.text)
         elif b.kind == "h2":
-            out.append(f"<h2>{inline(b.text.lstrip('▍').strip(), 'strong')}</h2>")
+            out.append(f'<h2 style="margin:64px 0 24px;padding:0 0 10px;border-bottom:2px solid {ACCENT};font-size:22px;line-height:1.5">'
+                       f"{inline(b.text.lstrip('▍').strip(), 'strong')}</h2>")
         elif b.kind == "h3":
-            out.append(f"<h3>{inline(b.text, 'strong')}</h3>")
+            out.append(f'<h3 style="margin:40px 0 16px;font-size:18px;line-height:1.5">{inline(b.text, "strong")}</h3>')
         elif b.kind == "p":
             if LINK_ONLY_RE.match(b.text):
                 continue  # 관련 글 링크는 네이버 파일에만 둔다(티스토리는 블로그가 하나라 이전 글 링크가 필요 없다)
-            out.append(f"<p>{inline(b.text, 'strong')}</p>")
+            if SRC_NOTE_RE.match(b.text):
+                out.append(f'<p style="margin:-16px 0 32px;font-size:13px;color:#888888">{inline(b.text, "strong")}</p>')
+            else:
+                out.append(f'<p style="{T_P}">' + "<br>".join(inline(t, "strong") for t in sentences(b.text)) + "</p>")
         elif b.kind == "hl":
-            out.append(f'<p style="text-align:center">{inline(b.text, "strong")}</p>')
+            out.append(f'<p style="margin:36px 0 44px;padding:16px 20px;background-color:{HIGHLIGHT};border-radius:8px;'
+                       f'text-align:center;font-weight:bold;line-height:1.8">{inline(b.text.strip("="), "strong")}</p>')
         elif b.kind == "list":
-            out.append("<ul>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ul>")
+            out.append(f'<ul style="{T_LIST}">' + "".join(f'<li style="{T_LI}">{labeled(t, "strong")}</li>' for t in b.rows) + "</ul>")
         elif b.kind == "olist":
-            out.append("<ol>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ol>")
+            out.append(f'<ol style="{T_LIST}">' + "".join(f'<li style="{T_LI}">{labeled(t, "strong")}</li>' for t in b.rows) + "</ol>")
         elif b.kind == "table":
-            out.append(_table(b.rows, "strong", TISTORY_TABLE_FONT))
+            out.append(f'<div style="margin:28px 0 32px">{_table(b.rows, "strong", TISTORY_TABLE_FONT)}</div>')
         elif b.kind == "image":
-            cap = f"<figcaption>{inline(b.caption, 'strong')}</figcaption>" if b.caption else ""
-            out.append(f'<figure><img src="{data_uri(folder, b.src)}" alt="{html.escape(b.text)}">{cap}</figure>')
+            cap = f'<figcaption style="font-size:13px;color:#888888;margin-top:8px">{inline(b.caption, "strong")}</figcaption>' if b.caption else ""
+            out.append(f'<figure style="{T_FIG}"><img src="{data_uri(folder, b.src)}" alt="{html.escape(b.text)}" style="{T_IMG}">{cap}</figure>')
         elif b.kind == "warn":
-            out.append(f"<blockquote><p>{inline(b.text, 'strong')}</p></blockquote>")
+            out.append(f'<blockquote style="margin:0 0 32px;padding:14px 18px;border-left:4px solid #f0b400;background-color:#fff8e1">'
+                       f'<p style="margin:0;line-height:1.8">{inline(b.text, "strong")}</p></blockquote>')
         elif b.kind == "note":
-            out.append(f"<p><small>{inline(b.text, 'strong')}</small></p>")
+            out.append(f'<p style="margin:48px 0 28px;font-size:14px;color:#888888;line-height:1.8">{inline(b.text, "strong")}</p>')
         elif b.kind == "notice":
-            out.append("<p><small>" + "<br>".join(html.escape(t) for t in b.text.split("\n")) + "</small></p>")
+            out.append('<p style="margin:32px 0 0;font-size:13px;color:#888888;line-height:1.8">'
+                       + "<br>".join(html.escape(t) for t in b.text.split("\n")) + "</p>")
         elif b.kind == "sources_head":
-            out.append("<h3>참고 출처</h3>")
+            out.append('<h3 style="margin:48px 0 12px;font-size:16px">참고 출처</h3>')
         elif b.kind == "sources":
-            out.append("<ul>" + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ul>")
+            out.append('<ul style="margin:0 0 28px;padding-left:20px;font-size:14px;color:#666666;line-height:1.8">'
+                       + "".join(f"<li>{inline(t, 'strong')}</li>" for t in b.rows) + "</ul>")
     flush_summary()
     return "\n".join(out)
 
