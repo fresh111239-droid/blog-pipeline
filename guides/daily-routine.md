@@ -145,7 +145,7 @@ python tools/insta_pack.py "output/[YYYY-MM-DD]" --push
 - 글마다 대표 이미지(4:5로 채움)와 본문 이미지를 1080×1350 JPEG로 만들고, 제목·①②③ 요약·해시태그·AI 안내로 캡션을 만든다. 뉴스 기사 사진으로 만든 본문 이미지는 넣지 않는다.
 - `--push`는 묶음을 이 저장소의 `claude/insta-[YYYY-MM-DD]` 브랜치에만 올린다(작업 폴더와 main은 건드리지 않는다). **이 루틴이 push하는 곳은 이 브랜치 하나뿐이다.**
 - 출력이 `ok: false`면 `problems`를 보고.md "규칙대로 처리하지 못한 것"에 적고 넘어간다(리사이클 아님). 묶음 폴더 `insta/`는 Drive에 올리지 않는다.
-- 게시는 저장소 변수 `INSTAGRAM_ENABLED`가 `true`일 때만 일어난다. 토큰은 GitHub Secrets에만 있고 이 루틴은 토큰을 다루지 않는다.
+- 사용자 설정 절차는 `guides/instagram-setup.md`. 게시는 저장소 변수 `INSTAGRAM_ENABLED`가 `true`일 때만 일어난다. 토큰은 GitHub Secrets에만 있고 이 루틴은 토큰을 다루지 않는다.
 
 ## 8. 보고.md
 

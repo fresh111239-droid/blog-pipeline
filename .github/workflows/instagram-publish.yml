@@ -57,6 +57,8 @@ jobs:
 
       - name: Refresh the access token (daily, first slot)
         if: github.event.schedule == '5 0 * * *' && steps.day.outputs.dry == 'false'
+        # A token younger than 24h cannot be refreshed yet; posting must still go ahead.
+        continue-on-error: true
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GH_TOKEN: ${{ secrets.SECRETS_PAT }}
