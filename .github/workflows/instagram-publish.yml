@@ -1,0 +1,109 @@
+name: Instagram publish
+
+# The daily routine pushes the day's set to claude/insta-YYYY-MM-DD (tools/insta_pack.py).
+# This workflow posts it to Instagram over the day (KST 09:05·11:05·13:05·15:05·17:05·19:05).
+# Nothing is posted until the repository variable INSTAGRAM_ENABLED is "true";
+# until then every run is a dry run that only lists what it would post.
+on:
+  schedule:
+    - cron: "5 0 * * *"            # KST 09:05, also refreshes the token
+    - cron: "5 2,4,6,8,10 * * *"   # KST 11:05 … 19:05
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "KST date YYYY-MM-DD (blank = today)"
+        required: false
+        type: string
+      dry_run:
+        description: "Only list what would be posted"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'fresh111239-droid/blog-pipeline'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the day's set
+        id: day
+        run: |
+          D="${{ inputs.date }}"
+          [ -z "$D" ] && D=$(TZ=Asia/Seoul date +%F)
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --heads origin "claude/insta-$D" > /dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No branch claude/insta-$D yet."
+          fi
+          if [ "${{ vars.INSTAGRAM_ENABLED }}" = "true" ] && [ "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" != "true" ]; then
+            echo "dry=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refresh the access token (daily, first slot)
+        if: github.event.schedule == '5 0 * * *' && steps.day.outputs.dry == 'false'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+        run: |
+          OUT="$RUNNER_TEMP/ig-token"
+          python tools/insta_publish.py --refresh-token-out "$OUT" | tee "$RUNNER_TEMP/refresh.json"
+          CHANGED=$(python -c "import json,sys;print(json.load(open(sys.argv[1]))['changed'])" "$RUNNER_TEMP/refresh.json")
+          if [ "$CHANGED" = "True" ]; then
+            if [ -n "$GH_TOKEN" ]; then
+              gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$OUT"
+              echo "Stored the refreshed token."
+            else
+              echo "::error::Instagram returned a new token but SECRETS_PAT is not set, so it was not stored. Update the IG_ACCESS_TOKEN secret."
+              rm -f "$OUT"; exit 1
+            fi
+          fi
+          rm -f "$OUT"
+
+      - uses: actions/checkout@v4
+        if: steps.day.outputs.found == 'true'
+        with:
+          ref: claude/insta-${{ steps.day.outputs.date }}
+          path: insta
+
+      - name: Post
+        if: steps.day.outputs.found == 'true'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
+        run: |
+          ARGS=""
+          [ "${{ steps.day.outputs.dry }}" = "true" ] && ARGS="--dry-run"
+          python tools/insta_publish.py "insta/${{ steps.day.outputs.date }}/manifest.json" \
+            --sha "$(git -C insta rev-parse HEAD)" $ARGS
+
+      - name: Save what was posted
+        if: always() && steps.day.outputs.found == 'true' && steps.day.outputs.dry == 'false'
+        run: |
+          cd insta
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.day.outputs.date }}"; git push -q; }
+
+      - name: Delete sets older than 3 days
+        if: github.event.schedule == '5 0 * * *'
+        run: |
+          CUT=$(TZ=Asia/Seoul date -d '3 days ago' +%F)
+          git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r B; do
+            D=${B#claude/insta-}
+            if [[ "$D" < "$CUT" ]]; then git push -q origin --delete "$B" && echo "deleted $B"; fi
+          done
