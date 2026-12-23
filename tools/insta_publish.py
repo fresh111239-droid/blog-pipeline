@@ -1,0 +1,180 @@
+"""Post the day's Instagram set (made by insta_pack.py) to Instagram. Runs in GitHub Actions.
+
+    python tools/insta_publish.py insta/2026-12-24/manifest.json --sha <commit of the insta branch> [--dry-run]
+    python tools/insta_publish.py --refresh-token-out "$RUNNER_TEMP/token"
+
+Uses the Instagram API with Instagram Login (graph.instagram.com): one container per slide
+(is_carousel_item), a CAROUSEL container, then media_publish. Images are read by Instagram from
+raw.githubusercontent.com at the given commit, so the branch must be in this public repository.
+
+Environment: IG_USER_ID, IG_ACCESS_TOKEN (GitHub secrets), GITHUB_REPOSITORY.
+State: `posted.json` next to the manifest records what was posted, so each post goes up once.
+Posts are spread over the day's slots (KST 09·11·13·15·17·19시): each run posts
+ceil(remaining / slots left), so a late branch still gets everything up by 19시.
+The token never goes into a URL that is printed; it is sent as a Bearer header.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+API = "https://graph.instagram.com/v24.0"
+REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
+RAW = "https://raw.githubusercontent.com"
+SLOTS_KST = (9, 11, 13, 15, 17, 19)
+MAX_ATTEMPTS = 2
+POLL_SECONDS = 15
+POLL_TRIES = 20  # 5 minutes, as the docs recommend at most
+KST = timezone(timedelta(hours=9))
+
+
+class PublishError(RuntimeError):
+    pass
+
+
+def load_state(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"posted": {}, "failed": {}}
+
+
+def pending(manifest: dict, state: dict) -> list[dict]:
+    posted, failed = state.get("posted", {}), state.get("failed", {})
+    return [p for p in manifest["posts"]
+            if p["id"] not in posted and failed.get(p["id"], {}).get("attempts", 0) < MAX_ATTEMPTS]
+
+
+def slots_left(now: datetime) -> int:
+    """Slots still to come today including the current one (a run late in the hour still counts)."""
+    return max(1, sum(1 for h in SLOTS_KST if h >= now.astimezone(KST).hour))
+
+
+def how_many(remaining: int, now: datetime) -> int:
+    return min(remaining, math.ceil(remaining / slots_left(now))) if remaining else 0
+
+
+def image_url(repo: str, sha: str, date: str, file: str) -> str:
+    return f"{RAW}/{repo}/{sha}/{date}/{urllib.parse.quote(file)}"
+
+
+def call(method: str, url: str, token: str, data: dict | None = None) -> dict:
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, method=method,
+                                 headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:400]
+        raise PublishError(f"{method} {url.split('?')[0]} -> HTTP {exc.code}: {detail}") from None
+    except urllib.error.URLError as exc:
+        raise PublishError(f"{method} {url.split('?')[0]} -> {exc.reason}") from None
+
+
+def wait_ready(container: str, token: str, sleep=time.sleep) -> None:
+    for _ in range(POLL_TRIES):
+        status = call("GET", f"{API}/{container}?fields=status_code", token).get("status_code")
+        if status in ("FINISHED", "PUBLISHED"):
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise PublishError(f"container {container} status {status}")
+        sleep(POLL_SECONDS)
+    raise PublishError(f"container {container} not ready after {POLL_TRIES * POLL_SECONDS}s")
+
+
+def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=time.sleep) -> str:
+    """Create containers and publish. One slide -> single image post, 2+ -> carousel."""
+    media = f"{API}/{user_id}/media"
+    alts = [img.get("alt", "") for img in post["images"]]
+    if len(urls) == 1:
+        container = call("POST", media, token, {"image_url": urls[0], "caption": post["caption"],
+                                                "alt_text": alts[0]})["id"]
+    else:
+        children = [call("POST", media, token, {"image_url": u, "is_carousel_item": "true", "alt_text": a})["id"]
+                    for u, a in zip(urls, alts)]
+        for child in children:
+            wait_ready(child, token, sleep)
+        container = call("POST", media, token, {"media_type": "CAROUSEL", "children": ",".join(children),
+                                                "caption": post["caption"]})["id"]
+    wait_ready(container, token, sleep)
+    return call("POST", f"{API}/{user_id}/media_publish", token, {"creation_id": container})["id"]
+
+
+def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publish_post) -> dict:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    state_path = manifest_path.with_name("posted.json")
+    state = load_state(state_path)
+    todo = pending(manifest, state)
+    batch = todo[:how_many(len(todo), now)]
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    report = {"date": manifest["date"], "dry_run": dry_run, "pending": len(todo), "done": [], "errors": []}
+    for post in batch:
+        urls = [image_url(repo, sha, manifest["date"], img["file"]) for img in post["images"]]
+        if dry_run:
+            report["done"].append({"id": post["id"], "title": post["title"], "slides": len(urls), "first": urls[0]})
+            continue
+        try:
+            media_id = poster(post, urls, os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"])
+        except (PublishError, KeyError) as exc:
+            entry = state.setdefault("failed", {}).setdefault(post["id"], {"attempts": 0})
+            entry["attempts"] += 1
+            entry["error"] = str(exc)[:400]
+            report["errors"].append({"id": post["id"], "error": entry["error"]})
+            continue
+        state.setdefault("posted", {})[post["id"]] = {"media_id": media_id, "at": now.astimezone(KST).isoformat()}
+        report["done"].append({"id": post["id"], "title": post["title"], "media_id": media_id})
+    if not dry_run:
+        state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    return report
+
+
+def refresh_token(out: Path, token: str) -> dict:
+    """Extend the long-lived token (60 days from now). Writes the returned token to `out` for the
+    workflow to store; reports only whether it changed and the days left, never the token."""
+    query = urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": token})
+    try:
+        with urllib.request.urlopen(f"{REFRESH_URL}?{query}", timeout=60) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise PublishError(f"token refresh -> HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:300]}") from None
+    new = data["access_token"]
+    out.write_text(new, encoding="utf-8")
+    os.chmod(out, 0o600)
+    return {"changed": new != token, "days_left": round(int(data.get("expires_in", 0)) / 86400, 1)}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("manifest", nargs="?", help="[date]/manifest.json in the checked-out insta branch")
+    parser.add_argument("--sha", help="commit of the insta branch (image URLs point at it)")
+    parser.add_argument("--dry-run", action="store_true", help="show what would be posted, call nothing")
+    parser.add_argument("--refresh-token-out", help="refresh IG_ACCESS_TOKEN and write the new one here")
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    if args.refresh_token_out:
+        try:
+            result = refresh_token(Path(args.refresh_token_out), os.environ["IG_ACCESS_TOKEN"])
+        except (PublishError, KeyError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 1
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False))
+        return 0
+    if not args.manifest or not args.sha:
+        parser.error("manifest and --sha are required")
+    report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST))
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 1 if report["errors"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
