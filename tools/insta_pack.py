@@ -64,7 +64,7 @@ def parse_final(md: str) -> dict:
     """Title, summary lines, first paragraph, body images (alt, src), hashtags, AI notice."""
     lines = [line.rstrip() for line in md.splitlines()]
     title = next((line[2:].strip() for line in lines if line.startswith("# ")), "")
-    summary = [plain(line) for line in lines if line[:1] in SUMMARY_MARKS]
+    summary = [plain(line) for line in lines if line and line[0] in SUMMARY_MARKS]
     images = [(m.group("alt"), m.group("src")) for line in lines if (m := IMAGE_LINE_RE.match(line))]
     tags = next((line.split() for line in lines if HASHTAG_LINE_RE.match(line)), [])
     notice = next((line.strip() for line in lines if line.startswith(AI_NOTICE_HEAD)), "")
