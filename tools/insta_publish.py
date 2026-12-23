@@ -27,7 +27,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-API = "https://graph.instagram.com/v24.0"
+# Unversioned calls use the app's default API version; set IG_API_VERSION (e.g. v27.0) to pin one.
+API = "https://graph.instagram.com" + (f"/{os.environ['IG_API_VERSION']}" if os.environ.get("IG_API_VERSION") else "")
 REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
 RAW = "https://raw.githubusercontent.com"
 SLOTS_KST = (9, 11, 13, 15, 17, 19)
