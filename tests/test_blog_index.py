@@ -85,3 +85,23 @@ def test_category_key_ignores_spacing_and_separators():
 
 def posts_by_url(posts):
     return {p["url"]: p for p in posts}
+
+
+def test_drop_past_schedule_posts():
+    # 2026-12-23 사용자 지시: 이미 지난 일정 글은 관련 글로 넣지 않는다
+    from datetime import date
+    from blog_index import drop_past, title_dates
+    posts = [
+        {"title": "미국 생산자물가 12월 15일 발표, 10월분은 +0.3%", "url": "a", "published": "2026-12-12T08:00:00+09:00"},
+        {"title": "12월 미국 CPI 발표, 2027년 1월 13일 한국시간 밤 10시 30분", "url": "b", "published": "2026-12-21T08:00:00+09:00"},
+        {"title": "FOMC 1월 28일 발표 일정", "url": "c", "published": "2026-12-20T08:00:00+09:00"},
+        {"title": "미국 11월 소비자물가 0.1% 하락", "url": "d", "published": "2026-12-11T08:00:00+09:00"},
+        {"title": "청약 12월 23일 마감", "url": "e", "published": "2026-12-18T08:00:00+09:00"},
+        {"title": "겨울 세일 12월 18일 시작·1월 5일 종료", "url": "f", "published": "2026-12-17T08:00:00+09:00"},
+        {"title": "공개일 12월 11일·18일·25일 3파트", "url": "g", "published": "2026-12-10T08:00:00+09:00"},
+        {"title": "공개일 12월 11일·18일 2파트, 30일 이내 시청", "url": "h", "published": "2026-12-10T08:00:00+09:00"},
+    ]
+    assert title_dates(posts[2]) == [date(2027, 1, 28)]
+    assert title_dates(posts[6]) == [date(2026, 12, 11), date(2026, 12, 18), date(2026, 12, 25)]
+    kept = [p["url"] for p in drop_past(posts, date(2026, 12, 23))]
+    assert kept == ["b", "c", "d", "e", "f", "g"]

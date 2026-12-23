@@ -157,6 +157,47 @@ def category_posts(posts: list[dict], category: str, exclude: tuple = (), limit:
     return [{"title": p["title"], "url": p["url"], "shared": []} for p in same[:limit]]
 
 
+TITLE_DATE_RE = re.compile(
+    r"(?:(?P<y>20\d{2})년\s*)?(?:(?P<m>1[0-2]|0?[1-9])월\s*)?(?<![\d.])(?P<d>3[01]|[12]\d|0?[1-9])일(?!\s*(?:이내|동안|간|만에|째))")  # "30일 이내"는 기간
+YEAR_ROLL_DAYS = 60  # 12월에 쓴 글의 "1월 13일"은 다음 해 1월 13일로 본다
+
+
+def title_dates(post: dict) -> list:
+    """Dates written in a post title ("12월 15일 발표", "2027년 1월 13일", "12월 11일·18일·25일").
+    A bare "N일" takes the month written before it; a title without a year takes the year it was
+    published, or the next year if that date would fall well before publishing."""
+    try:
+        published = datetime.fromisoformat(post.get("published", "")).date()
+    except ValueError:
+        published = None
+    found, year, month, explicit_year = [], None, None, False
+    for m in TITLE_DATE_RE.finditer(post.get("title", "")):
+        if m.group("y"):
+            year, explicit_year = int(m.group("y")), True
+        if m.group("m"):
+            month = int(m.group("m"))
+        if month is None:
+            continue  # "30일 이내"처럼 앞에 월이 없는 날짜는 읽지 않는다
+        base = year if year else (published.year if published else None)
+        if base is None:
+            continue
+        try:
+            when = datetime(base, month, int(m.group("d"))).date()
+        except ValueError:
+            continue
+        if not explicit_year and published and when < published - timedelta(days=YEAR_ROLL_DAYS):
+            when = when.replace(year=base + 1)
+        found.append(when)
+    return found
+
+
+def drop_past(posts: list[dict], today) -> list[dict]:
+    """Leave out posts whose title dates have all passed (2026-12-23 사용자 지시: 지난 일정 글은
+    관련 글로 보여 주지 않는다). A title still naming today or a later day is kept
+    ("12월 18일 시작·1월 5일 종료" stays until 1월 5일)."""
+    return [p for p in posts if not (dates := title_dates(p)) or max(dates) >= today]
+
+
 def cmd_related(args) -> int:
     path = Path(args.keywords)
     try:
@@ -166,7 +207,9 @@ def cmd_related(args) -> int:
         return 2
     index = refresh()
     blog = blog_for(args.category)
-    posts = index["blogs"][blog]["posts"]
+    all_posts = index["blogs"][blog]["posts"]
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    posts = drop_past(all_posts, today)
     words = [keywords.get("main", "")] + list(keywords.get("subs", [])) + list(keywords.get("common", []))
     if args.title:
         words.append(args.title)
@@ -178,7 +221,7 @@ def cmd_related(args) -> int:
     keywords["related"] = [{"title": f["title"], "url": f["url"]} for f in found]
     path.write_text(json.dumps(keywords, ensure_ascii=False, indent=1), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    print(f"블로그: {blog} (글 {len(posts)}개, 조회 {index['fetched']})", *(f"오류: {e}" for e in index["errors"].values()))
+    print(f"블로그: {blog} (글 {len(all_posts)}개, 지난 일정 글 {len(all_posts) - len(posts)}개 제외, 조회 {index['fetched']})", *(f"오류: {e}" for e in index["errors"].values()))
     for f in found:
         reason = f"겹친 말: {', '.join(f['shared'])}" if f["shared"] else f"같은 카테고리({args.category})"
         print(f"- {f['title']}\n  {f['url']}  ({reason})")
