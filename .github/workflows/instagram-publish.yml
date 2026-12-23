@@ -36,9 +36,12 @@ jobs:
 
       - name: Find the day's set
         id: day
+        env:
+          DATE_IN: ${{ inputs.date }}
         run: |
-          D="${{ inputs.date }}"
+          D="$DATE_IN"
           [ -z "$D" ] && D=$(TZ=Asia/Seoul date +%F)
+          [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::date must be YYYY-MM-DD"; exit 1; }
           echo "date=$D" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --heads origin "claude/insta-$D" > /dev/null; then
             echo "found=true" >> "$GITHUB_OUTPUT"
