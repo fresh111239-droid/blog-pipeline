@@ -52,9 +52,12 @@ def plain(text: str) -> str:
 
 
 def post_category(folder: Path) -> str:
+    """'[대출·정책] 청년 버팀목' -> '대출 / 정책' (folder names write the slash as a middle dot)."""
     m = FOLDER_RE.match(folder.name)
-    return canonical_category(m.group("cat").replace("·", " / ") if m and m.group("cat") == "대출·정책"
-                              else m.group("cat")) if m else ""
+    if not m:
+        return ""
+    cat = m.group("cat")
+    return canonical_category("대출 / 정책" if cat == "대출·정책" else cat)
 
 
 def parse_final(md: str) -> dict:
