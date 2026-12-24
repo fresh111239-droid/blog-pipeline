@@ -1,8 +1,8 @@
 """Turn plain-style (해라체, "~다.") sentence endings into polite "~요" for Instagram captions.
 
 Covers the endings our posts use: past "~했다/있다" (ㅆ), present "~ㄴ다/는다", copula "~이다",
-adjectives ("같다·많다·크다"), and noun + "다". A sentence whose ending is not covered (e.g. a
-number or Latin letters right before "다") is dropped rather than guessed.
+adjectives ("같다·많다·크다"), noun + "다", and numbers/units + "다" ("106km다"). A sentence whose
+ending is not covered (e.g. other Latin letters right before "다") is dropped rather than guessed.
 """
 from __future__ import annotations
 
@@ -21,7 +21,22 @@ WORDS = {  # whole last word -> polite form (irregular or ambiguous ones)
     "그렇다": "그래요", "이렇다": "이래요", "저렇다": "저래요",
 }
 END_RE = re.compile(r"(?P<word>\S*다)(?P<par>\s*\([^()]*\))?(?P<dot>[.!])(?=\s|$)")
-SENT_RE = re.compile(r"[^.!?]*[.!?](?:\s+|$)|[^.!?]+$")
+SENT_RE = re.compile(r".*?[.!?](?:\s+|$)|.+$")  # "3.7%" is not a sentence end
+VOWEL_DIGITS = set("2459")  # 이·사·오·구 end in a vowel; 영·일·삼·육·칠·팔 and 십·백·천·만 do not
+VOWEL_UNITS = ("km", "cm", "mm", "m", "kg", "g", "kWh", "Wh", "%")  # 킬로미터·그램·퍼센트 ...
+
+
+def copula_after(token: str) -> str | None:
+    """이에요/예요 after a number or unit, by how it is read aloud; None if unsure."""
+    if token.endswith(VOWEL_UNITS):
+        return "예요"
+    if token[-1:].isdigit():
+        if re.search(r"[A-Za-z]\d+$", token):  # EV3, B3: read in English, unsure
+            return None
+        if token.endswith("0"):
+            return "이에요"
+        return "예요" if token[-1] in VOWEL_DIGITS else "이에요"
+    return None
 
 
 def split(ch: str) -> tuple[int, int, int] | None:
@@ -83,7 +98,8 @@ def polite_word(word: str) -> str | None:
         return None
     x = split(stem[-1])
     if x is None:
-        return None  # a digit or Latin letter before 다: reading unknown
+        tail = copula_after(stem)
+        return stem + tail if tail else None
     cho, jung, jong = x
     if jong == J_SSANG:
         return stem + "어요"

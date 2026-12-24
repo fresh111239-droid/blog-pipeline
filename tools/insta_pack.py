@@ -29,6 +29,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blog_index import blog_for  # noqa: E402
 from build_upload import AI_NOTICE_HEAD, SUMMARY_MARKS, canonical_category  # noqa: E402
+from yo_style import polite
 
 SLIDE_W, SLIDE_H = 1080, 1350  # 4:5. The first slide sets the carousel ratio for every slide.
 MAX_SLIDES = 10
@@ -42,7 +43,7 @@ FOLDER_RE = re.compile(r"^\[(?P<cat>[^\]]+)\]\s*(?P<name>.+)$")
 LINK_RE = re.compile(r"\[([^\]]+)\]\((?:https?://)[^)]+\)")
 HASHTAG_LINE_RE = re.compile(r"^#[^\s#]+(?:\s+#[^\s#]+)*\s*$")
 NEWS_PHOTO_MARK = "ext/news-"
-MORE_LINE = "자세한 내용은 프로필 링크의 블로그 글에 정리했다."
+MORE_LINE = "자세한 내용은 프로필 링크의 블로그 글에 정리했어요."
 
 
 def plain(text: str) -> str:
@@ -80,7 +81,8 @@ def parse_final(md: str) -> dict:
 
 def build_caption(info: dict) -> str:
     parts = [info["title"], ""]
-    parts += info["summary"] if info["summary"] else [info["first_para"]]
+    lead = info["summary"] if info["summary"] else [info["first_para"]]
+    parts += [line for line in (polite(text) for text in lead) if line]  # captions speak in ~요
     parts += ["", MORE_LINE]
     if info["notice"]:
         parts += ["", info["notice"]]
