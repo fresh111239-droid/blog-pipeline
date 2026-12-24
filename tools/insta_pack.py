@@ -96,7 +96,7 @@ def build_caption(info: dict) -> str:
     return caption
 
 
-PHOTO_COLORS = 8000  # flat cards measure ~2-3k colours at 270x338, photo slides 13k+
+PHOTO_COLORS = 4000  # flat cards measure 2.4-3.4k colours at 270x338; a card with a photo band 4.8k+, photos 13k+
 
 
 def looks_like_photo(path: Path) -> bool:

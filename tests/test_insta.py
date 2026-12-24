@@ -200,3 +200,21 @@ def test_count_overrides_the_slots(tmp_path):
     path = manifest_file(tmp_path, 6)
     report = run(path, "abc", True, datetime(2026, 12, 24, 9, 5, tzinfo=KST), None, count=6)
     assert len(report["done"]) == 6
+
+
+def test_rate_limit_stops_the_run_and_is_not_an_attempt(tmp_path, monkeypatch):
+    monkeypatch.setenv("IG_USER_ID", "1")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "t")
+    path = manifest_file(tmp_path, 3)
+    calls = []
+
+    def limited(post, urls, user, token):
+        calls.append(post["id"])
+        raise PublishError('HTTP 403: {"error":{"message":"Application request limit reached","code":4,"type":"x"}}')
+
+    late = datetime(2026, 12, 24, 19, 5, tzinfo=KST)
+    report = run(path, "abc", False, late, limited)
+    assert calls == ["01"] and "stopped" in report
+    state = json.loads(path.with_name("posted.json").read_text(encoding="utf-8"))
+    assert state["failed"]["01"]["attempts"] == 0
+    assert len(pending(json.loads(path.read_text(encoding="utf-8")), state)) == 3

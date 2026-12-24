@@ -36,13 +36,26 @@ REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
 RAW = "https://raw.githubusercontent.com"
 SLOTS_KST = (9, 11, 13, 15, 17, 19)
 MAX_ATTEMPTS = 2
-POLL_SECONDS = 15
-POLL_TRIES = 20  # 5 minutes, as the docs recommend at most
+FIRST_WAIT = 8      # image containers are usually ready within seconds
+POLL_SECONDS = 30
+POLL_TRIES = 10     # 5 minutes, as the docs recommend at most
+USAGE_STOP = 75     # stop a run when Meta reports this % of the app's hourly call budget used
+RATE_LIMIT_CODES = ('"code":4,', '"code":17,', '"code":32,', '"code":613,')
+LAST_USAGE: dict = {}
 KST = timezone(timedelta(hours=9))
 
 
 class PublishError(RuntimeError):
     pass
+
+
+def is_rate_limit(message: str) -> bool:
+    """Meta's call-budget errors: the post itself is fine, so these never count as an attempt."""
+    return "request limit" in message or any(code in message for code in RATE_LIMIT_CODES)
+
+
+def usage_percent() -> int:
+    return max((int(v) for v in LAST_USAGE.values() if isinstance(v, (int, float))), default=0)
 
 
 def load_state(path: Path) -> dict:
@@ -56,6 +69,13 @@ def pending(manifest: dict, state: dict) -> list[dict]:
     posted, failed = state.get("posted", {}), state.get("failed", {})
     return [p for p in manifest["posts"]
             if p["id"] not in posted and failed.get(p["id"], {}).get("attempts", 0) < MAX_ATTEMPTS]
+
+
+def count_failure(state: dict, post_id: str, error: str) -> None:
+    entry = state.setdefault("failed", {}).setdefault(post_id, {"attempts": 0})
+    entry["error"] = error[:400]
+    if not is_rate_limit(error):
+        entry["attempts"] += 1
 
 
 def slots_left(now: datetime) -> int:
@@ -77,6 +97,13 @@ def call(method: str, url: str, token: str, data: dict | None = None) -> dict:
                                  headers={"Authorization": f"Bearer {token}"})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
+            for header in ("X-App-Usage", "X-Business-Use-Case-Usage"):
+                try:
+                    raw = json.loads(resp.headers.get(header) or "{}")
+                except ValueError:
+                    continue
+                for usage in ([raw] if header == "X-App-Usage" else [u for v in raw.values() for u in v]):
+                    LAST_USAGE.update({k: v for k, v in usage.items() if k in ("call_count", "total_cputime", "total_time")})
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:400]
@@ -86,6 +113,7 @@ def call(method: str, url: str, token: str, data: dict | None = None) -> dict:
 
 
 def wait_ready(container: str, token: str, sleep=time.sleep) -> None:
+    sleep(FIRST_WAIT)
     for _ in range(POLL_TRIES):
         status = call("GET", f"{API}/{container}?fields=status_code", token).get("status_code")
         if status in ("FINISHED", "PUBLISHED"):
@@ -128,13 +156,17 @@ def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publ
         if dry_run:
             report["done"].append({"id": post["id"], "title": post["title"], "slides": len(urls), "first": urls[0]})
             continue
+        if usage_percent() >= USAGE_STOP:
+            report["stopped"] = f"app call budget at {usage_percent()}%; the rest wait for the next run"
+            break
         try:
             media_id = poster(post, urls, os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"])
         except (PublishError, KeyError) as exc:
-            entry = state.setdefault("failed", {}).setdefault(post["id"], {"attempts": 0})
-            entry["attempts"] += 1
-            entry["error"] = str(exc)[:400]
-            report["errors"].append({"id": post["id"], "error": entry["error"]})
+            count_failure(state, post["id"], str(exc))
+            report["errors"].append({"id": post["id"], "error": str(exc)[:400]})
+            if is_rate_limit(str(exc)):
+                report["stopped"] = "Meta call limit reached; the rest wait for the next run"
+                break
             continue
         state.setdefault("posted", {})[post["id"]] = {"media_id": media_id, "at": now.astimezone(KST).isoformat()}
         report["done"].append({"id": post["id"], "title": post["title"], "media_id": media_id})
@@ -197,7 +229,8 @@ def main() -> int:
         parser.error("manifest and --sha are required")
     report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST), count=args.count)
     print(json.dumps(report, ensure_ascii=False, indent=1))
-    return 1 if report["errors"] else 0
+    hard = [e for e in report["errors"] if not is_rate_limit(e["error"])]
+    return 1 if hard else 0
 
 
 if __name__ == "__main__":
