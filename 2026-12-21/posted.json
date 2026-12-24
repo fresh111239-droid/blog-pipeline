@@ -8,7 +8,7 @@
  "failed": {
   "02": {
    "attempts": 1,
-   "error": "POST https://graph.facebook.com/17841450953128382/media_publish -> HTTP 403: {\"error\":{\"message\":\"Application request limit reached\",\"code\":4,\"type\":\"OAuthException\",\"error_subcode\":2207051,\"is_transient\":false,\"error_user_msg\":\"Instagram은 커뮤니티를 보호하기 위해 특정 활동을 제한합니다. 이 조치가 실수라고 생각하는 경우 저희에게 알려주세요.\",\"error_user_title\":\"행동이 차단되었습니다\",\"fbtrace_id\":\"AUl6EHcKCiXbSlP-8V4EF4A\"}}"
+   "error": "POST https://graph.facebook.com/17841450953128382/media_publish -> HTTP 403: {\"error\":{\"message\":\"Application request limit reached\",\"code\":4,\"type\":\"OAuthException\",\"error_subcode\":2207051,\"is_transient\":false,\"error_user_msg\":\"Instagram은 커뮤니티를 보호하기 위해 특정 활동을 제한합니다. 이 조치가 실수라고 생각하는 경우 저희에게 알려주세요.\",\"error_user_title\":\"행동이 차단되었습니다\",\"fbtrace_id\":\"AYJnbNiP-HE986lKRTmNRon\"}}"
   },
   "03": {
    "attempts": 1,
