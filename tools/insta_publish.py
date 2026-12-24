@@ -3,7 +3,7 @@
     python tools/insta_publish.py insta/2026-12-24/manifest.json --sha <commit of the insta branch> [--dry-run]
     python tools/insta_publish.py --refresh-token-out "$RUNNER_TEMP/token"
 
-Uses the Instagram API with Instagram Login (graph.instagram.com): one container per slide
+Uses the Instagram content publishing API (graph.instagram.com or graph.facebook.com): one container per slide
 (is_carousel_item), a CAROUSEL container, then media_publish. Images are read by Instagram from
 raw.githubusercontent.com at the given commit, so the branch must be in this public repository.
 
@@ -27,8 +27,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# Unversioned calls use the app's default API version; set IG_API_VERSION (e.g. v27.0) to pin one.
-API = "https://graph.instagram.com" + (f"/{os.environ['IG_API_VERSION']}" if os.environ.get("IG_API_VERSION") else "")
+# IG_API_HOST: graph.instagram.com (Instagram Login token) or graph.facebook.com (unified /
+# Facebook Login, e.g. a never-expiring system user token). The media/carousel/media_publish calls
+# are the same on both. Unversioned calls use the app's default API version; IG_API_VERSION pins one.
+HOST = os.environ.get("IG_API_HOST") or "graph.instagram.com"
+API = f"https://{HOST}" + (f"/{os.environ['IG_API_VERSION']}" if os.environ.get("IG_API_VERSION") else "")
 REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
 RAW = "https://raw.githubusercontent.com"
 SLOTS_KST = (9, 11, 13, 15, 17, 19)

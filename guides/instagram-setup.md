@@ -16,6 +16,12 @@
    - 계정이 앱 역할에 없다고 나오면: 앱 역할 → 역할 → Instagram 테스터로 내 계정을 추가하고, 인스타그램 앱(또는 웹) 설정 → 앱 및 웹사이트 → 테스터 초대에서 수락한 뒤 다시 한다.
 4. 화면에 나온 **토큰**(60일짜리 장기 토큰)과 계정 이름 아래 **Instagram 사용자 ID**(숫자)를 확인한다. 앱은 개발 모드 그대로 두면 된다(내 계정에만 올리므로 앱 검수가 필요 없다).
 
+### 2-1. 통합 로그인(Unified login)만 보이는 경우 (2026-12 새 앱)
+
+새 앱은 "Instagram 로그인" 설정이 없고 **API setup with Unified login**만 있다. 이때는 비즈니스 포트폴리오의 **시스템 사용자 토큰**(만료 없음)을 쓴다.
+- 저장소 변수 `IG_API_HOST` = `graph.facebook.com` 을 추가한다(Variables 탭). 이러면 토큰 연장 단계를 건너뛴다. `SECRETS_PAT`도 필요 없다.
+- `IG_USER_ID`는 인스타 비즈니스 계정 ID(보통 17841로 시작하는 숫자)다.
+
 ## 3. GitHub Secrets 넣기
 
 저장소 `fresh111239-droid/blog-pipeline` → Settings → Secrets and variables → Actions → **New repository secret**.
