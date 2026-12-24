@@ -111,8 +111,9 @@ jobs:
           ARGS=""
           [ "${{ steps.day.outputs.dry }}" = "true" ] && ARGS="--dry-run"
           [[ "$COUNT" =~ ^[0-9]+$ ]] && ARGS="$ARGS --count $COUNT"
+          set -o pipefail
           python tools/insta_publish.py "insta/${{ steps.day.outputs.date }}/manifest.json" \
-            --sha "$(git -C insta rev-parse HEAD)" $ARGS
+            --sha "$(git -C insta rev-parse HEAD)" $ARGS | tee "$RUNNER_TEMP/today.json"
 
       - name: Save what was posted
         if: always() && steps.day.outputs.found == 'true' && steps.day.outputs.dry == 'false'
@@ -123,11 +124,73 @@ jobs:
           git add -A
           git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.day.outputs.date }}"; git push -q; }
 
-      - name: Delete sets older than 3 days
+      # Older sets with posts still waiting (a missed day, an Instagram block) go out one post per slot,
+      # oldest first, 10 minutes after the day's own post so the account never posts in a burst.
+      - name: Find a set with posts still waiting
+        id: backlog
+        if: github.event_name == 'schedule' && steps.day.outputs.dry == 'false'
+        env:
+          BACKLOG_FROM: "2026-12-25"   # backlog posting resumes the day after the 12-24 Instagram block
+        run: |
+          TODAY=$(TZ=Asia/Seoul date +%F)
+          [[ "$TODAY" < "$BACKLOG_FROM" ]] && { echo "Backlog resumes on $BACKLOG_FROM."; exit 0; }
+          if [ -f "$RUNNER_TEMP/today.json" ] && grep -q '"stopped"' "$RUNNER_TEMP/today.json"; then
+            echo "Today's run was stopped by Instagram; the backlog waits."; exit 0
+          fi
+          for B in $(git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##' | sort); do
+            D=${B#claude/insta-}
+            [[ "$D" < "$TODAY" ]] || continue
+            git fetch -q --depth 1 origin "$B"
+            rm -rf backlog; git worktree prune
+            git worktree add -q --detach backlog FETCH_HEAD
+            N=$(python tools/insta_publish.py "backlog/$D/manifest.json" --pending || echo 0)
+            if [ "$N" -gt 0 ]; then
+              echo "$B: $N waiting"
+              { echo "branch=$B"; echo "date=$D"; } >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+          if [ -f "$RUNNER_TEMP/today.json" ] && python -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))['done'] else 1)" "$RUNNER_TEMP/today.json"; then
+            echo "wait=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post one waiting post
+        if: steps.backlog.outputs.branch != ''
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+        run: |
+          [ "${{ steps.backlog.outputs.wait }}" = "true" ] && sleep 600
+          python tools/insta_publish.py "backlog/${{ steps.backlog.outputs.date }}/manifest.json" \
+            --sha "$(git -C backlog rev-parse HEAD)" --count 1
+
+      - name: Save what was posted from the waiting set
+        if: always() && steps.backlog.outputs.branch != ''
+        run: |
+          cd backlog
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.backlog.outputs.date }}"; git push -q origin "HEAD:refs/heads/${{ steps.backlog.outputs.branch }}"; }
+
+      - name: Delete finished sets older than 3 days
         if: github.event.schedule == '5 0 * * *'
+        # A set with posts still waiting is kept for up to 14 days.
         run: |
           CUT=$(TZ=Asia/Seoul date -d '3 days ago' +%F)
-          git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r B; do
+          LAST=$(TZ=Asia/Seoul date -d '14 days ago' +%F)
+          for B in $(git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##'); do
             D=${B#claude/insta-}
-            if [[ "$D" < "$CUT" ]]; then git push -q origin --delete "$B" && echo "deleted $B"; fi
+            [[ "$D" < "$CUT" ]] || continue
+            if ! [[ "$D" < "$LAST" ]]; then
+              git fetch -q --depth 1 origin "$B"
+              rm -rf old; git worktree prune
+              git worktree add -q --detach old FETCH_HEAD
+              N=$(python tools/insta_publish.py "old/$D/manifest.json" --pending || echo 1)
+              rm -rf old; git worktree prune
+              [ "$N" -gt 0 ] && { echo "kept $B ($N waiting)"; continue; }
+            fi
+            git push -q origin --delete "$B" && echo "deleted $B"
           done

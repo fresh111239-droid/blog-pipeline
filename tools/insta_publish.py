@@ -206,6 +206,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="show what would be posted, call nothing")
     parser.add_argument("--count", type=int, help="post up to N now (manual catch-up), ignoring the day's slots")
     parser.add_argument("--check", action="store_true", help="read-only token/account check, posts nothing")
+    parser.add_argument("--pending", action="store_true", help="print how many posts of the manifest still wait, call nothing")
     parser.add_argument("--refresh-token-out", help="refresh IG_ACCESS_TOKEN and write the new one here")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -224,6 +225,11 @@ def main() -> int:
             print(json.dumps({"ok": False, "host": HOST, "error": str(exc)}, ensure_ascii=False))
             return 1
         print(json.dumps({"ok": True, **result}, ensure_ascii=False))
+        return 0
+    if args.pending and args.manifest:
+        manifest_path = Path(args.manifest)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        print(len(pending(manifest, load_state(manifest_path.with_name("posted.json")))))
         return 0
     if not args.manifest or not args.sha:
         parser.error("manifest and --sha are required")

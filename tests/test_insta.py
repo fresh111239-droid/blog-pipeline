@@ -218,3 +218,12 @@ def test_rate_limit_stops_the_run_and_is_not_an_attempt(tmp_path, monkeypatch):
     state = json.loads(path.with_name("posted.json").read_text(encoding="utf-8"))
     assert state["failed"]["01"]["attempts"] == 0
     assert len(pending(json.loads(path.read_text(encoding="utf-8")), state)) == 3
+
+
+def test_pending_flag_counts_what_still_waits(tmp_path, monkeypatch, capsys):
+    import insta_publish
+    path = manifest_file(tmp_path, 3)
+    path.with_name("posted.json").write_text(json.dumps({"posted": {"01": {}}, "failed": {}}), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["insta_publish.py", str(path), "--pending"])
+    assert insta_publish.main() == 0
+    assert capsys.readouterr().out.strip() == "2"
