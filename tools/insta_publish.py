@@ -114,12 +114,13 @@ def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=ti
     return call("POST", f"{API}/{user_id}/media_publish", token, {"creation_id": container})["id"]
 
 
-def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publish_post) -> dict:
+def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publish_post,
+        count: int | None = None) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     state_path = manifest_path.with_name("posted.json")
     state = load_state(state_path)
     todo = pending(manifest, state)
-    batch = todo[:how_many(len(todo), now)]
+    batch = todo[:count if count else how_many(len(todo), now)]
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     report = {"date": manifest["date"], "dry_run": dry_run, "pending": len(todo), "done": [], "errors": []}
     for post in batch:
@@ -171,6 +172,7 @@ def main() -> int:
     parser.add_argument("manifest", nargs="?", help="[date]/manifest.json in the checked-out insta branch")
     parser.add_argument("--sha", help="commit of the insta branch (image URLs point at it)")
     parser.add_argument("--dry-run", action="store_true", help="show what would be posted, call nothing")
+    parser.add_argument("--count", type=int, help="post up to N now (manual catch-up), ignoring the day's slots")
     parser.add_argument("--check", action="store_true", help="read-only token/account check, posts nothing")
     parser.add_argument("--refresh-token-out", help="refresh IG_ACCESS_TOKEN and write the new one here")
     args = parser.parse_args()
@@ -193,7 +195,7 @@ def main() -> int:
         return 0
     if not args.manifest or not args.sha:
         parser.error("manifest and --sha are required")
-    report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST))
+    report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST), count=args.count)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 1 if report["errors"] else 0
 

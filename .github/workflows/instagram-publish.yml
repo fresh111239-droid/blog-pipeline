@@ -14,6 +14,10 @@ on:
         description: "KST date YYYY-MM-DD (blank = today)"
         required: false
         type: string
+      count:
+        description: "Post up to N now, ignoring the day's slots (blank = spread over the day)"
+        required: false
+        type: string
       dry_run:
         description: "Only list what would be posted"
         required: false
@@ -102,9 +106,11 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
+          COUNT: ${{ inputs.count }}
         run: |
           ARGS=""
           [ "${{ steps.day.outputs.dry }}" = "true" ] && ARGS="--dry-run"
+          [[ "$COUNT" =~ ^[0-9]+$ ]] && ARGS="$ARGS --count $COUNT"
           python tools/insta_publish.py "insta/${{ steps.day.outputs.date }}/manifest.json" \
             --sha "$(git -C insta rev-parse HEAD)" $ARGS
 

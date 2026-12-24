@@ -177,3 +177,26 @@ def test_check_account_reads_name_and_quota(monkeypatch):
     monkeypatch.setattr(insta_publish, "call", fake_call)
     result = insta_publish.check_account("9", "t")
     assert result["username"] == "acct" and result["quota_usage"] == 1 and result["quota_total"] == 100
+
+
+def test_without_src_photo_slides_in_posts_with_ext_are_left_out(tmp_path):
+    import random
+    from insta_pack import uses_news_photo
+    images = tmp_path / "images"
+    (images / "ext").mkdir(parents=True)
+    (images / "ext" / "news-1.jpg").write_bytes(b"x")
+    Image.new("RGB", (1080, 1350), "white").save(images / "body-1.png")
+    rnd = random.Random(1)
+    noisy = Image.new("RGB", (270, 338))
+    noisy.putdata([(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256)) for _ in range(270 * 338)])
+    noisy.resize((1080, 1350)).save(images / "body-2.png")
+    assert not uses_news_photo(images, "./images/body-1.png")
+    assert uses_news_photo(images, "./images/body-2.png")
+    (images / "ext" / "news-1.jpg").unlink()
+    assert not uses_news_photo(images, "./images/body-2.png")  # no outside photos in this post
+
+
+def test_count_overrides_the_slots(tmp_path):
+    path = manifest_file(tmp_path, 6)
+    report = run(path, "abc", True, datetime(2026, 12, 24, 9, 5, tzinfo=KST), None, count=6)
+    assert len(report["done"]) == 6

@@ -94,12 +94,28 @@ def build_caption(info: dict) -> str:
     return caption
 
 
+PHOTO_COLORS = 8000  # flat cards measure ~2-3k colours at 270x338, photo slides 13k+
+
+
+def looks_like_photo(path: Path) -> bool:
+    with Image.open(path) as img:
+        small = img.convert("RGB").resize((270, 338))
+    return len(small.getcolors(maxcolors=270 * 338) or ()) > PHOTO_COLORS
+
+
 def uses_news_photo(images_dir: Path, src: str) -> bool:
+    """True if the body image was built from an outside photo. Uses images/src/*.html when present;
+    folders copied from Drive have no src/, so then any photo-like slide in a post that has
+    images/ext/ is treated as one (the cautious side)."""
     html = images_dir / "src" / (Path(src).stem + ".html")
     try:
         return NEWS_PHOTO_MARK in html.read_text(encoding="utf-8")
     except OSError:
+        pass
+    ext = images_dir / "ext"
+    if not ext.is_dir() or not any(ext.iterdir()):
         return False
+    return looks_like_photo(images_dir / Path(src).name)
 
 
 def pad_to_slide(img: Image.Image) -> Image.Image:
