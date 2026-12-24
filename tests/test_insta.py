@@ -163,3 +163,17 @@ def test_publish_post_builds_a_carousel(monkeypatch):
 
 def test_image_url_quotes_path():
     assert image_url("o/r", "s", "2026-12-24", "01/01.jpg").endswith("/o/r/s/2026-12-24/01/01.jpg")
+
+
+def test_check_account_reads_name_and_quota(monkeypatch):
+    import insta_publish
+
+    def fake_call(method, url, token, data=None):
+        assert method == "GET"
+        if "content_publishing_limit" in url:
+            return {"data": [{"quota_usage": 1, "config": {"quota_total": 100}}]}
+        return {"username": "acct", "id": "9"}
+
+    monkeypatch.setattr(insta_publish, "call", fake_call)
+    result = insta_publish.check_account("9", "t")
+    assert result["username"] == "acct" and result["quota_usage"] == 1 and result["quota_total"] == 100

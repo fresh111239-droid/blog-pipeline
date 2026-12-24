@@ -142,6 +142,15 @@ def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publ
     return report
 
 
+def check_account(user_id: str, token: str) -> dict:
+    """Read-only check that the token, host and account ID work: account name and today's quota."""
+    info = call("GET", f"{API}/{user_id}?fields=username", token)
+    limit = call("GET", f"{API}/{user_id}/content_publishing_limit?fields=quota_usage,config", token)
+    data = (limit.get("data") or [{}])[0]
+    return {"host": HOST, "username": info.get("username"), "quota_usage": data.get("quota_usage"),
+            "quota_total": (data.get("config") or {}).get("quota_total")}
+
+
 def refresh_token(out: Path, token: str) -> dict:
     """Extend the long-lived token (60 days from now). Writes the returned token to `out` for the
     workflow to store; reports only whether it changed and the days left, never the token."""
@@ -162,6 +171,7 @@ def main() -> int:
     parser.add_argument("manifest", nargs="?", help="[date]/manifest.json in the checked-out insta branch")
     parser.add_argument("--sha", help="commit of the insta branch (image URLs point at it)")
     parser.add_argument("--dry-run", action="store_true", help="show what would be posted, call nothing")
+    parser.add_argument("--check", action="store_true", help="read-only token/account check, posts nothing")
     parser.add_argument("--refresh-token-out", help="refresh IG_ACCESS_TOKEN and write the new one here")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -170,6 +180,14 @@ def main() -> int:
             result = refresh_token(Path(args.refresh_token_out), os.environ["IG_ACCESS_TOKEN"])
         except (PublishError, KeyError) as exc:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 1
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False))
+        return 0
+    if args.check:
+        try:
+            result = check_account(os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"])
+        except (PublishError, KeyError) as exc:
+            print(json.dumps({"ok": False, "host": HOST, "error": str(exc)}, ensure_ascii=False))
             return 1
         print(json.dumps({"ok": True, **result}, ensure_ascii=False))
         return 0
