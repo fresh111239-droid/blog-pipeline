@@ -9,8 +9,10 @@ raw.githubusercontent.com at the given commit, so the branch must be in this pub
 
 Environment: IG_USER_ID, IG_ACCESS_TOKEN (GitHub secrets), GITHUB_REPOSITORY.
 State: `posted.json` next to the manifest records what was posted, so each post goes up once.
-Posts are spread over the day's slots (KST 09·11·13·15·17·19시): each run posts
-ceil(remaining / slots left), so a late branch still gets everything up by 19시.
+Scheduled runs (hourly, KST 09~21시) post one post with --count 1 --min-gap 55: nothing goes up
+until 55 minutes have passed since the account's latest post (read from Instagram), so missed or
+bunched-up GitHub runs never make a burst (Instagram blocked the account after a burst, 2026-12-24).
+Without --count, a run posts ceil(remaining / slots left) of the old KST 09·11·13·15·17·19시 slots.
 The token never goes into a URL that is printed; it is sent as a Bearer header.
 """
 from __future__ import annotations
@@ -143,7 +145,7 @@ def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=ti
 
 
 def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publish_post,
-        count: int | None = None) -> dict:
+        count: int | None = None, min_gap: int | None = None, last_post=None) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     state_path = manifest_path.with_name("posted.json")
     state = load_state(state_path)
@@ -151,6 +153,9 @@ def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publ
     batch = todo[:count if count else how_many(len(todo), now)]
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     report = {"date": manifest["date"], "dry_run": dry_run, "pending": len(todo), "done": [], "errors": []}
+    if batch and not dry_run and min_gap and (reason := gap_wait(now, min_gap, last_post or last_post_time)):
+        report["waiting"] = reason
+        return report
     for post in batch:
         urls = [image_url(repo, sha, manifest["date"], img["file"]) for img in post["images"]]
         if dry_run:
@@ -173,6 +178,28 @@ def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publ
     if not dry_run:
         state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     return report
+
+
+def last_post_time(user_id: str, token: str) -> datetime | None:
+    """When the account last posted (any post, also ones made by hand in the app)."""
+    data = call("GET", f"{API}/{user_id}/media?fields=timestamp&limit=1", token).get("data") or []
+    if not data:
+        return None
+    return datetime.strptime(data[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
+
+
+def gap_wait(now: datetime, min_gap: int, last_post=last_post_time) -> str | None:
+    """A reason to wait when the latest post is younger than min_gap minutes, else None."""
+    try:
+        last = last_post(os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"])
+    except (PublishError, KeyError, ValueError) as exc:
+        return f"could not read the latest post time, so nothing is posted: {str(exc)[:200]}"
+    if last is None:
+        return None
+    minutes = (now - last).total_seconds() / 60
+    if minutes < min_gap:
+        return f"latest post {minutes:.0f} min ago; the next one waits until {min_gap} min have passed"
+    return None
 
 
 def check_account(user_id: str, token: str) -> dict:
@@ -206,6 +233,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="show what would be posted, call nothing")
     parser.add_argument("--count", type=int, help="post up to N now (manual catch-up), ignoring the day's slots")
     parser.add_argument("--check", action="store_true", help="read-only token/account check, posts nothing")
+    parser.add_argument("--min-gap", type=int, help="post nothing until this many minutes after the account's latest post")
     parser.add_argument("--pending", action="store_true", help="print how many posts of the manifest still wait, call nothing")
     parser.add_argument("--refresh-token-out", help="refresh IG_ACCESS_TOKEN and write the new one here")
     args = parser.parse_args()
@@ -233,7 +261,8 @@ def main() -> int:
         return 0
     if not args.manifest or not args.sha:
         parser.error("manifest and --sha are required")
-    report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST), count=args.count)
+    report = run(Path(args.manifest), args.sha, args.dry_run, datetime.now(KST), count=args.count,
+                 min_gap=args.min_gap)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     hard = [e for e in report["errors"] if not is_rate_limit(e["error"])]
     return 1 if hard else 0

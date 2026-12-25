@@ -227,3 +227,44 @@ def test_pending_flag_counts_what_still_waits(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["insta_publish.py", str(path), "--pending"])
     assert insta_publish.main() == 0
     assert capsys.readouterr().out.strip() == "2"
+
+
+def test_min_gap_waits_after_a_recent_post(tmp_path, monkeypatch):
+    # 2026-12-25: hourly runs post one at a time, never within 55 min of the latest post
+    from datetime import timedelta
+    monkeypatch.setenv("IG_USER_ID", "1")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "t")
+    path = manifest_file(tmp_path, 3)
+    now = datetime(2026, 12, 25, 11, 23, tzinfo=KST)
+    posted = []
+
+    def poster(post, urls, user, token):
+        posted.append(post["id"])
+        return "m" + post["id"]
+
+    recent = run(path, "abc", False, now, poster, count=1, min_gap=55,
+                 last_post=lambda u, t: now - timedelta(minutes=30))
+    assert posted == [] and "waiting" in recent
+    assert not path.with_name("posted.json").exists()
+    later = run(path, "abc", False, now, poster, count=1, min_gap=55,
+                last_post=lambda u, t: now - timedelta(minutes=70))
+    assert posted == ["01"] and "waiting" not in later
+    run(path, "abc", False, now, poster, count=1, min_gap=55, last_post=lambda u, t: None)
+    assert posted == ["01", "02"]
+
+
+def test_min_gap_fails_safe_when_the_latest_post_cannot_be_read(tmp_path, monkeypatch):
+    monkeypatch.setenv("IG_USER_ID", "1")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", "t")
+    path = manifest_file(tmp_path, 1)
+
+    def broken(u, t):
+        raise PublishError("HTTP 500")
+
+    report = run(path, "abc", False, datetime(2026, 12, 25, 11, 23, tzinfo=KST), None,
+                 count=1, min_gap=55, last_post=broken)
+    assert "waiting" in report and report["done"] == []
+    # dry runs never ask Instagram
+    dry = run(path, "abc", True, datetime(2026, 12, 25, 11, 23, tzinfo=KST), None,
+              count=1, min_gap=55, last_post=broken)
+    assert len(dry["done"]) == 1

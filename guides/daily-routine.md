@@ -136,7 +136,7 @@ output/[YYYY-MM-DD]/
 
 ## 7-1. 인스타그램 묶음 올리기 (2026-12-23부터)
 
-Drive 업로드 뒤 한 번 실행한다. 인스타 게시는 GitHub Actions(`.github/workflows/instagram-publish.yml`)가 KST 09:05부터 2시간마다 나눠서 한다. 이 루틴은 묶음만 만들어 올린다.
+Drive 업로드 뒤 한 번 실행한다. 인스타 게시는 GitHub Actions(`.github/workflows/instagram-publish.yml`)가 KST 09:23~21:23 매시간 1개씩, 마지막 게시 뒤 55분 간격을 지켜 올린다. 이 루틴은 묶음만 만들어 올린다.
 
 ```
 python tools/insta_pack.py "output/[YYYY-MM-DD]" --push

@@ -1,13 +1,16 @@
 name: Instagram publish
 
 # The daily routine pushes the day's set to claude/insta-YYYY-MM-DD (tools/insta_pack.py).
-# This workflow posts it to Instagram over the day (KST 09:05·11:05·13:05·15:05·17:05·19:05).
+# Every hour from KST 09:23 to 21:23 one run posts ONE post: today's set first, then the oldest
+# earlier set with posts left (a missed day, an Instagram block). insta_publish.py --min-gap 55
+# posts nothing until 55 minutes after the account's latest post, so GitHub's late, dropped or
+# bunched-up scheduled runs never cause a burst (Instagram blocked the account after one, 2026-12-24).
 # Nothing is posted until the repository variable INSTAGRAM_ENABLED is "true";
 # until then every run is a dry run that only lists what it would post.
 on:
   schedule:
-    - cron: "5 0 * * *"            # KST 09:05, also refreshes the token
-    - cron: "5 2,4,6,8,10 * * *"   # KST 11:05 … 19:05
+    - cron: "23 0 * * *"      # KST 09:23, also refreshes the token and deletes finished sets
+    - cron: "23 1-12 * * *"   # KST 10:23 … 21:23
   workflow_dispatch:
     inputs:
       date:
@@ -15,7 +18,7 @@ on:
         required: false
         type: string
       count:
-        description: "Post up to N now, ignoring the day's slots (blank = spread over the day)"
+        description: "Post up to N now (blank = spread over the day). Keep it at 2-3: a burst gets the account blocked"
         required: false
         type: string
       dry_run:
@@ -38,26 +41,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find the day's set
-        id: day
+      - name: Pick the set
+        id: pick
         env:
           DATE_IN: ${{ inputs.date }}
+          EVENT: ${{ github.event_name }}
         run: |
-          D="$DATE_IN"
-          [ -z "$D" ] && D=$(TZ=Asia/Seoul date +%F)
-          [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::date must be YYYY-MM-DD"; exit 1; }
-          echo "date=$D" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --heads origin "claude/insta-$D" > /dev/null; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "No branch claude/insta-$D yet."
-          fi
           if [ "${{ vars.INSTAGRAM_ENABLED }}" = "true" ] && [ "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" != "true" ]; then
             echo "dry=false" >> "$GITHUB_OUTPUT"
           else
             echo "dry=true" >> "$GITHUB_OUTPUT"
           fi
+          TODAY=$(TZ=Asia/Seoul date +%F)
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            D="${DATE_IN:-$TODAY}"
+            [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::date must be YYYY-MM-DD"; exit 1; }
+            CANDIDATES="claude/insta-$D"
+          else
+            OLDER=$(git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##' | sort \
+                    | awk -v t="claude/insta-$TODAY" '$0 < t')
+            CANDIDATES="claude/insta-$TODAY $OLDER"
+          fi
+          for B in $CANDIDATES; do
+            D=${B#claude/insta-}
+            git ls-remote --exit-code --heads origin "$B" > /dev/null || { echo "No branch $B yet."; continue; }
+            git fetch -q --depth 1 origin "$B"
+            rm -rf set; git worktree prune
+            git worktree add -q --detach set FETCH_HEAD
+            N=$(python tools/insta_publish.py "set/$D/manifest.json" --pending || echo 0)
+            echo "$B: $N waiting"
+            if [ "$N" -gt 0 ] || [ "$EVENT" = "workflow_dispatch" ]; then
+              { echo "found=true"; echo "branch=$B"; echo "date=$D"; } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "found=false" >> "$GITHUB_OUTPUT"
+          echo "Nothing waiting."
 
       - name: Check the account (manual runs, read-only)
         if: github.event_name == 'workflow_dispatch'
@@ -71,7 +90,7 @@ jobs:
           python tools/insta_publish.py --check
 
       - name: Refresh the access token (daily, first slot)
-        if: github.event.schedule == '5 0 * * *' && steps.day.outputs.dry == 'false' && vars.IG_API_HOST != 'graph.facebook.com'
+        if: github.event.schedule == '23 0 * * *' && steps.pick.outputs.dry == 'false' && vars.IG_API_HOST != 'graph.facebook.com'
         # System user tokens (graph.facebook.com) never expire, so only Instagram Login tokens are refreshed.
         # A token younger than 24h cannot be refreshed yet; posting must still go ahead.
         continue-on-error: true
@@ -93,14 +112,8 @@ jobs:
           fi
           rm -f "$OUT"
 
-      - uses: actions/checkout@v4
-        if: steps.day.outputs.found == 'true'
-        with:
-          ref: claude/insta-${{ steps.day.outputs.date }}
-          path: insta
-
       - name: Post
-        if: steps.day.outputs.found == 'true'
+        if: steps.pick.outputs.found == 'true'
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
@@ -109,74 +122,26 @@ jobs:
           COUNT: ${{ inputs.count }}
         run: |
           ARGS=""
-          [ "${{ steps.day.outputs.dry }}" = "true" ] && ARGS="--dry-run"
-          [[ "$COUNT" =~ ^[0-9]+$ ]] && ARGS="$ARGS --count $COUNT"
-          set -o pipefail
-          python tools/insta_publish.py "insta/${{ steps.day.outputs.date }}/manifest.json" \
-            --sha "$(git -C insta rev-parse HEAD)" $ARGS | tee "$RUNNER_TEMP/today.json"
+          [ "${{ steps.pick.outputs.dry }}" = "true" ] && ARGS="--dry-run"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            ARGS="$ARGS --count 1 --min-gap 55"
+          elif [[ "$COUNT" =~ ^[0-9]+$ ]]; then
+            ARGS="$ARGS --count $COUNT"
+          fi
+          python tools/insta_publish.py "set/${{ steps.pick.outputs.date }}/manifest.json" \
+            --sha "$(git -C set rev-parse HEAD)" $ARGS
 
       - name: Save what was posted
-        if: always() && steps.day.outputs.found == 'true' && steps.day.outputs.dry == 'false'
+        if: always() && steps.pick.outputs.found == 'true' && steps.pick.outputs.dry == 'false'
         run: |
-          cd insta
+          cd set
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.day.outputs.date }}"; git push -q; }
-
-      # Older sets with posts still waiting (a missed day, an Instagram block) go out one post per slot,
-      # oldest first, 10 minutes after the day's own post so the account never posts in a burst.
-      - name: Find a set with posts still waiting
-        id: backlog
-        if: github.event_name == 'schedule' && steps.day.outputs.dry == 'false'
-        env:
-          BACKLOG_FROM: "2026-12-25"   # backlog posting resumes the day after the 12-24 Instagram block
-        run: |
-          TODAY=$(TZ=Asia/Seoul date +%F)
-          [[ "$TODAY" < "$BACKLOG_FROM" ]] && { echo "Backlog resumes on $BACKLOG_FROM."; exit 0; }
-          if [ -f "$RUNNER_TEMP/today.json" ] && grep -q '"stopped"' "$RUNNER_TEMP/today.json"; then
-            echo "Today's run was stopped by Instagram; the backlog waits."; exit 0
-          fi
-          for B in $(git ls-remote --heads origin 'claude/insta-*' | awk '{print $2}' | sed 's#refs/heads/##' | sort); do
-            D=${B#claude/insta-}
-            [[ "$D" < "$TODAY" ]] || continue
-            git fetch -q --depth 1 origin "$B"
-            rm -rf backlog; git worktree prune
-            git worktree add -q --detach backlog FETCH_HEAD
-            N=$(python tools/insta_publish.py "backlog/$D/manifest.json" --pending || echo 0)
-            if [ "$N" -gt 0 ]; then
-              echo "$B: $N waiting"
-              { echo "branch=$B"; echo "date=$D"; } >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done
-          if [ -f "$RUNNER_TEMP/today.json" ] && python -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))['done'] else 1)" "$RUNNER_TEMP/today.json"; then
-            echo "wait=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Post one waiting post
-        if: steps.backlog.outputs.branch != ''
-        env:
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
-          IG_API_HOST: ${{ vars.IG_API_HOST }}
-        run: |
-          [ "${{ steps.backlog.outputs.wait }}" = "true" ] && sleep 600
-          python tools/insta_publish.py "backlog/${{ steps.backlog.outputs.date }}/manifest.json" \
-            --sha "$(git -C backlog rev-parse HEAD)" --count 1
-
-      - name: Save what was posted from the waiting set
-        if: always() && steps.backlog.outputs.branch != ''
-        run: |
-          cd backlog
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.backlog.outputs.date }}"; git push -q origin "HEAD:refs/heads/${{ steps.backlog.outputs.branch }}"; }
+          git diff --cached --quiet || { git commit -q -m "Instagram posted state ${{ steps.pick.outputs.date }}"; git push -q origin "HEAD:refs/heads/${{ steps.pick.outputs.branch }}"; }
 
       - name: Delete finished sets older than 3 days
-        if: github.event.schedule == '5 0 * * *'
+        if: github.event.schedule == '23 0 * * *'
         # A set with posts still waiting is kept for up to 14 days.
         run: |
           CUT=$(TZ=Asia/Seoul date -d '3 days ago' +%F)
