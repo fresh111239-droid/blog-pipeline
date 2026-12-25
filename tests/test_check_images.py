@@ -45,27 +45,14 @@ def wm(left=850.0, top=1220.0, right=1008.0, bottom=1278.0, text="moneyindex", f
     return {"text": text, "font": font, "left": left, "top": top, "right": right, "bottom": bottom}
 
 
-def test_watermark_in_bottom_right_passes():
-    assert watermark_problems(wm(), [item(72, 1220, 700, 1278)], BODY_HEIGHT) == []
+def test_no_watermark_passes():
+    # 2026-12-25 사용자 결정: 이미지에 워터마크를 넣지 않는다
+    assert watermark_problems(None, [item(72, 1220, 700, 1278)]) == []
 
 
-def test_watermark_missing_or_wrong_text_fails():
-    assert watermark_problems(None, [], BODY_HEIGHT)
-    assert watermark_problems(wm(text="블로그"), [], BODY_HEIGHT)
-
-
-def test_watermark_must_sit_bottom_right():
-    assert watermark_problems(wm(left=72, right=230), [], BODY_HEIGHT)
-    assert watermark_problems(wm(top=300, bottom=358), [], BODY_HEIGHT)
-
-
-def test_watermark_overlapping_text_fails():
-    problems = watermark_problems(wm(), [item(72, 1220, 900, 1278, label="출처")], BODY_HEIGHT)
-    assert any("출처" in p for p in problems)
-
-
-def test_watermark_thumbnail_height():
-    assert watermark_problems(wm(top=950, bottom=1008), [], THUMB_HEIGHT) == []
+def test_watermark_element_or_text_fails():
+    assert watermark_problems(wm(), [])
+    assert watermark_problems(None, [item(72, 1220, 700, 1278, label="moneyindex")])
 
 
 from check_images import expand_html_args, meta_problems, resolve_out  # noqa: E402
@@ -96,23 +83,23 @@ def label(text):
     return {"label": text, "font": 30.0, "left": 100, "top": 100, "right": 300, "bottom": 140}
 
 
-def test_body_image_needs_category_tag_and_source_line():
-    ok = [label("AI · 승인과 사용량 점검"), label("본문"), label("출처 Anthropic 고객센터 (")]
+def test_body_image_needs_category_tag_and_no_source_line():
+    ok = [label("AI · 승인과 사용량 점검"), label("본문")]
     assert meta_problems(ok, is_thumbnail=False) == []
-    assert meta_problems([label("대출·정책 · 금리 비교"), label("출처 금융위원회")], False) == []
-    no_tag = meta_problems([label("본문"), label("출처 기관")], False)
+    no_tag = meta_problems([label("본문")], False)
     assert any("카테고리 태그" in p for p in no_tag)
-    no_source = meta_problems([label("부동산 · 서울")], False)
-    assert any("출처 줄" in p for p in no_source)
+    with_source = meta_problems([label("부동산 · 서울"), label("출처 금융위원회")], False)
+    assert any("출처 줄" in p for p in with_source)
+    assert meta_problems([label("부동산 · 서울"), label("사진 연합뉴스")], False)
     assert meta_problems([label("제목만")], is_thumbnail=True) == []
+    assert meta_problems([label("제목만"), label("출처 SEC")], is_thumbnail=True)
 
 
 def test_new_and_old_stock_economy_tags_both_pass():
-    source = label("출처 SEC")
-    assert meta_problems([label("해외경제 · 실적"), source], False) == []
-    assert meta_problems([label("국내경제 · 공시"), source], False) == []
+    assert meta_problems([label("해외경제 · 실적")], False) == []
+    assert meta_problems([label("국내경제 · 공시")], False) == []
     # 옛 이름으로 만든 이미지(2026-12-09~11 글)도 다시 검사할 수 있어야 한다
-    assert meta_problems([label("해외주식 · 실적"), source], False) == []
+    assert meta_problems([label("해외주식 · 실적")], False) == []
 
 
 def test_glob_works_inside_a_folder_with_brackets(tmp_path):

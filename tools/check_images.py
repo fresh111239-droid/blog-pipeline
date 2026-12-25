@@ -6,12 +6,13 @@ folder above src/ (images/) unless --out says otherwise; --out must stay inside
 the post folder, which catches Git Bash paths like /c/Users that Windows
 Python turns into C:\\c\\Users.
 thumbnail.html is captured at 1080x1080, every other file at 1080x1350.
-Body images must show a category tag ("AI · ...") and a source line ("출처 ...").
+Body images must show a category tag ("AI · ..."). Since 2026-12-25 no image carries a
+source line or the moneyindex watermark (the user wants clean images; sources and photo
+credits go in the post text: the source list and a caption under photo images).
 For each file: wait for Pretendard, check the page fits the frame, check
 that every visible text run and every element marked data-content stays
-inside the 72px margin, that no text is smaller than 28px, and that the
-`moneyindex` watermark (element with data-watermark) sits in the bottom-right
-corner of the safe area without touching other text. The PNG is
+inside the 72px margin, that no text is smaller than 28px, and that there is
+no watermark or source line. The PNG is
 written either way; the exit code is 1 when any image has a problem.
 """
 import argparse
@@ -32,7 +33,6 @@ MIN_FONT_PX = 28
 SCALE = 2
 TOLERANCE = 1.0
 WATERMARK_TEXT = "moneyindex"
-WATERMARK_CORNER = 40  # how far from the safe-area corner the watermark may sit
 PREINSTALLED_CHROMIUM = Path("/opt/pw-browsers/chromium")
 
 
@@ -108,41 +108,33 @@ def layout_problems(items: list[dict], safe: Box) -> list[str]:
     return problems
 
 
-def watermark_problems(mark: dict | None, items: list[dict], height: int) -> list[str]:
-    """Messages when the moneyindex watermark is missing, misplaced or overlaps text."""
-    if mark is None:
-        return [f"워터마크 없음: data-watermark 요소에 '{WATERMARK_TEXT}'를 오른쪽 아래에 넣는다"]
+def watermark_problems(mark: dict | None, items: list[dict]) -> list[str]:
+    """Images carry no watermark any more (2026-12-25 사용자 결정)."""
     problems = []
-    if mark["text"].lower() != WATERMARK_TEXT:
-        problems.append(f"워터마크 글자가 '{WATERMARK_TEXT}'가 아니다: '{mark['text']}'")
-    safe = safe_box(height)
-    if mark["right"] < safe.right - WATERMARK_CORNER or mark["bottom"] < safe.bottom - WATERMARK_CORNER:
-        problems.append("워터마크가 오른쪽 아래 모서리(72px 여백 안쪽)에 있지 않다")
-    for it in items:
-        apart = (it["right"] <= mark["left"] or it["left"] >= mark["right"]
-                 or it["bottom"] <= mark["top"] or it["top"] >= mark["bottom"])
-        if not apart:
-            problems.append(f"워터마크가 '{it['label']}'와 겹친다")
+    if mark is not None:
+        problems.append("워터마크를 넣지 않는다: data-watermark 요소를 지운다")
+    if any(WATERMARK_TEXT in it["label"].lower() for it in items if it.get("font") is not None):
+        problems.append(f"이미지에 '{WATERMARK_TEXT}' 글자를 넣지 않는다")
     return problems
 
 
 _ALL_NAMES = set(CATEGORIES) | set(LEGACY_CATEGORIES)  # 옛 이름 태그가 든 이미지도 다시 검사할 수 있게 둔다
 _TAG_NAMES = sorted(_ALL_NAMES | {c.replace(" / ", "·") for c in _ALL_NAMES}, key=len, reverse=True)
 CATEGORY_TAG_RE = re.compile(r"^(?:" + "|".join(re.escape(c) for c in _TAG_NAMES) + r")\s*·")
-SOURCE_LINE_RE = re.compile(r"^출처")
+SOURCE_LINE_RE = re.compile(r"^(?:출처|사진)\s")
 
 
 def meta_problems(items: list[dict], is_thumbnail: bool) -> list[str]:
-    """Body images are cut into short-form scenes, so each one carries its category tag
-    and a source line (image-guide 6장)."""
-    if is_thumbnail:
-        return []
+    """Body images carry their category tag (image-guide 6장) and no source line:
+    sources go in the post text since 2026-12-25."""
     labels = [it["label"] for it in items if it.get("font") is not None]
     problems = []
+    if any(SOURCE_LINE_RE.match(text) for text in labels):
+        problems.append("출처 줄을 넣지 않는다: '출처 …'·'사진 …' 줄을 지운다(출처는 글의 참고 출처·사진 캡션에 쓴다)")
+    if is_thumbnail:
+        return problems
     if not any(CATEGORY_TAG_RE.match(text) for text in labels):
         problems.append("카테고리 태그 없음: 맨 위에 '카테고리 · 섹션 이름'(예: 'AI · 요금제')을 넣는다")
-    if not any(SOURCE_LINE_RE.match(text) for text in labels):
-        problems.append("출처 줄 없음: 맨 아래에 '출처 기관명 (YYYY-MM-DD)'를 넣는다")
     return problems
 
 
@@ -193,11 +185,7 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
             problems.append(f"문서 크기 {size[0]}x{size[1]}가 {WIDTH}x{height}를 넘는다. 내용을 줄인다")
         items = page.evaluate(COLLECT_JS)
         problems += layout_problems(items, safe_box(height))
-        mark = page.evaluate(WATERMARK_JS)
-        others = [it for it in items if not (mark and it["font"] is not None
-                  and it["left"] >= mark["left"] - 1 and it["right"] <= mark["right"] + 1
-                  and it["top"] >= mark["top"] - 1 and it["bottom"] <= mark["bottom"] + 1)]
-        problems += watermark_problems(mark, others, height)
+        problems += watermark_problems(page.evaluate(WATERMARK_JS), items)
         problems += meta_problems(items, is_thumbnail=html.stem == "thumbnail")
         png = out_dir / f"{html.stem}.png"
         page.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": WIDTH, "height": height})

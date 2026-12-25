@@ -207,18 +207,20 @@ def test_related_link_line_only_in_naver_file(tmp_path):
 
 
 def test_readability_rendering():
-    # 2026-12-21 사용자 결정: 문장마다 줄바꿈, 출처 괄호 줄은 작은 회색, 티스토리 간격은 본문에 직접, 네이버 소제목 막대는 검은색
+    # 2026-12-25 사용자 결정: 문장마다 줄바꿈하지 않고 final.md의 문단·줄바꿈을 따른다.
+    # 출처 괄호 줄은 작은 회색, 티스토리 간격은 본문에 직접, 네이버 소제목 막대는 검은색(2026-12-21)
     from build_upload import naver_body, tistory_body, parse, sentences, LABEL_RE
-    md = "# 제목\n\n▍1. 소제목\n\n첫 문장이다. **굵은 말. 이어진다.** 둘째 문장이다.\n\n(BLS, 2026년 12월 10일)\n\n- 뉴욕(동부시간): 오전 8시 30분이다.\n"
+    md = ("# 제목\n\n▍1. 소제목\n\n첫 문장이다. 같은 이야기의 둘째 문장이다.\n새 줄에서 시작한다.\n\n"
+          "(BLS, 2026년 12월 10일)\n\n- 뉴욕(동부시간): 오전 8시 30분이다.\n")
     blocks = parse(md)
-    assert sentences("첫 문장이다. **굵은 말. 이어진다.** 둘째 문장이다.") == [
-        "첫 문장이다.", "**굵은 말. 이어진다.** 둘째 문장이다."]
+    assert sentences("앞 줄이다. **굵은 말\n이어진다.** 뒤 문장이다.") == ["앞 줄이다. **굵은 말 이어진다.** 뒤 문장이다."]
     naver = naver_body(blocks, Path("."))
     assert "font-size:22px" in naver and "▍1. 소제목" in naver and "▍</span>" not in naver
-    assert ">첫 문장이다.</p><p" in naver
+    assert ">첫 문장이다. 같은 이야기의 둘째 문장이다.</p><p" in naver
+    assert ">새 줄에서 시작한다.</p>" in naver
     assert "font-size:13px" in naver.split("(BLS, 2026년 12월 10일)")[0].rsplit("<p", 1)[1]
     assert "<b>뉴욕(동부시간)</b>: 오전 8시 30분이다." in naver
     tistory = tistory_body(blocks, Path("."), None, "제목")
-    assert '<p style="margin:0 0 28px;line-height:1.9">첫 문장이다.<br>' in tistory
+    assert '<p style="margin:0 0 28px;line-height:1.9">첫 문장이다. 같은 이야기의 둘째 문장이다.<br>새 줄에서 시작한다.</p>' in tistory
     assert '<h2 style="margin:64px 0 24px' in tistory
     assert LABEL_RE.match("**서울**: 값") is None

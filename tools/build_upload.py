@@ -131,7 +131,7 @@ def parse(md: str) -> list[Block]:
             while i + 1 < len(lines) and lines[i + 1].strip() and not _starts_block(lines[i + 1]):
                 i += 1
                 para.append(lines[i].strip())
-            text = " ".join(para)
+            text = "\n".join(para)  # 문단 안의 줄바꿈은 writer가 정한 자리 그대로 둔다
             blocks.append(Block("hl" if HL_RE.match(text) else "p", text))
         i += 1
     return blocks
@@ -159,15 +159,17 @@ def _highlight(bold_tag: str, inner: str) -> str:
 
 ACCENT = "#1f5fbf"  # 굵게 강조색·소제목 막대 (2026-12-21 가독성 개선)
 SRC_NOTE_RE = re.compile(r"^\((?:[^()]|\([^()]*\))+\)$")  # 문단 전체가 (출처, 날짜) 괄호면 작은 회색 글씨
-SENTENCE_END_RE = re.compile(r"(?<=다\.)\s+")
 LABEL_RE = re.compile(r"^(?P<label>[^:：*=\[]{1,20})[:：]\s+(?P<rest>.+)$")
 
 
 def sentences(text: str) -> list[str]:
-    """Split a paragraph after each "~다." so every sentence starts on its own line.
-    A split inside **bold** or ==highlight== is undone so the markers stay paired."""
+    """Lines of a paragraph, broken only where final.md breaks them (2026-12-25 사용자 결정:
+    "글을 모두 줄바꿈하니까 이상하다, 내용에 알맞게"). Sentences of one paragraph flow
+    together; the writer groups them by meaning and starts a new paragraph or line where the
+    content turns. A break inside **bold** or ==highlight== is undone so the markers stay paired."""
     parts: list[str] = []
-    for piece in SENTENCE_END_RE.split(text):
+    for piece in text.split("\n"):
+        piece = piece.strip()
         if parts and (parts[-1].count("**") % 2 or parts[-1].count("==") % 2):
             parts[-1] += " " + piece
         else:
