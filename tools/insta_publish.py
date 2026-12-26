@@ -127,12 +127,16 @@ def wait_ready(container: str, token: str, sleep=time.sleep) -> None:
 
 
 def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=time.sleep) -> str:
-    """Create containers and publish. One slide -> single image post, 2+ -> carousel."""
+    """Create containers and publish. One slide -> single image post, 2+ -> carousel.
+
+    Every post gets Instagram's "AI info" label (is_ai_generated, user request 2026-12-26).
+    For a carousel the flag goes on the carousel container only, as the API requires.
+    """
     media = f"{API}/{user_id}/media"
     alts = [img.get("alt", "") for img in post["images"]]
     if len(urls) == 1:
         container = call("POST", media, token, {"image_url": urls[0], "caption": post["caption"],
-                                                "alt_text": alts[0]})["id"]
+                                                "alt_text": alts[0], **AI_LABEL})["id"]
     else:
         children = [call("POST", media, token, {"image_url": u, "is_carousel_item": "true", "alt_text": a})["id"]
                     for u, a in zip(urls, alts)]
