@@ -40,6 +40,7 @@ SLOTS_KST = (9, 11, 13, 15, 17, 19)
 MAX_ATTEMPTS = 2
 FIRST_WAIT = 8      # image containers are usually ready within seconds
 POLL_SECONDS = 30
+AI_LABEL = {"is_ai_generated": "true"}  # Instagram "AI info" label on every post (2026-12-26)
 POLL_TRIES = 10     # 5 minutes, as the docs recommend at most
 USAGE_STOP = 75     # stop a run when Meta reports this % of the app's hourly call budget used
 RATE_LIMIT_CODES = ('"code":4,', '"code":17,', '"code":32,', '"code":613,')
@@ -149,7 +150,7 @@ def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=ti
 
 
 def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publish_post,
-        count: int | None = None, min_gap: int | None = None, last_post=None) -> dict:
+        count: int | None = None, min_gap: int | None = None, last_post=None, label_check=None) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     state_path = manifest_path.with_name("posted.json")
     state = load_state(state_path)
@@ -178,10 +179,20 @@ def run(manifest_path: Path, sha: str, dry_run: bool, now: datetime, poster=publ
                 break
             continue
         state.setdefault("posted", {})[post["id"]] = {"media_id": media_id, "at": now.astimezone(KST).isoformat()}
-        report["done"].append({"id": post["id"], "title": post["title"], "media_id": media_id})
+        report["done"].append({"id": post["id"], "title": post["title"], "media_id": media_id,
+                               "ai_label": (label_check or ai_label_on)(media_id)})
     if not dry_run:
         state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     return report
+
+
+def ai_label_on(media_id: str) -> bool | None:
+    """Read back whether Instagram kept the AI label on a published post (None if it cannot be read)."""
+    try:
+        data = call("GET", f"{API}/{media_id}?fields=is_ai_generated", os.environ["IG_ACCESS_TOKEN"])
+    except (PublishError, KeyError):
+        return None
+    return data.get("is_ai_generated")
 
 
 def last_post_time(user_id: str, token: str) -> datetime | None:
