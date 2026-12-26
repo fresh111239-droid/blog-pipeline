@@ -159,6 +159,22 @@ def test_publish_post_builds_a_carousel(monkeypatch):
     assert posts[0][2]["is_carousel_item"] == "true" and posts[0][2]["image_url"] == "u1"
     assert posts[2][2]["media_type"] == "CAROUSEL" and posts[2][2]["caption"] == "cap"
     assert posts[3][1] == "media_publish" and media_id.startswith("c")
+    # AI label (2026-12-26): on the carousel container only, never on the children
+    assert posts[2][2]["is_ai_generated"] == "true"
+    assert all("is_ai_generated" not in p[2] for p in posts[:2])
+
+
+def test_single_image_post_carries_the_ai_label(monkeypatch):
+    import insta_publish
+    calls = []
+
+    def fake_call(method, url, token, data=None):
+        calls.append((method, url.rsplit("/", 1)[-1], data))
+        return {"status_code": "FINISHED"} if "status_code" in url else {"id": "c1"}
+
+    monkeypatch.setattr(insta_publish, "call", fake_call)
+    publish_post({"caption": "cap", "images": [{"alt": "a"}]}, ["u1"], "99", "t", sleep=lambda s: None)
+    assert calls[0][2]["is_ai_generated"] == "true" and calls[0][2]["image_url"] == "u1"
 
 
 def test_image_url_quotes_path():
