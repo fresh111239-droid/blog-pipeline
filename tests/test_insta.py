@@ -3,12 +3,22 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from insta_pack import MORE_LINE, build_caption, pack_day, parse_final, post_category  # noqa: E402
 from insta_publish import KST, PublishError, how_many, image_url, pending, publish_post, run  # noqa: E402
+
+
+
+@pytest.fixture(autouse=True)
+def no_label_read(monkeypatch):
+    """Tests never reach Instagram: the AI-label read-back after a post is stubbed."""
+    import insta_publish
+    monkeypatch.setattr(insta_publish, "ai_label_on", lambda media_id: True)
+
 
 FINAL = """# 미국 CPI 발표, 1월 13일 밤 10시 30분
 
@@ -114,6 +124,7 @@ def test_run_posts_once_and_records_state(tmp_path, monkeypatch):
     report = run(path, "abc", False, late, poster)
     assert [d["id"] for d in report["done"]] == ["01", "02", "03"]
     assert seen[0][0] == "https://raw.githubusercontent.com/owner/repo/abc/2026-12-24/01/01.jpg"
+    assert report["done"][0]["ai_label"] is True
     assert run(path, "abc", False, late, poster)["done"] == []  # already posted
 
 
