@@ -143,7 +143,7 @@ def publish_post(post: dict, urls: list[str], user_id: str, token: str, sleep=ti
         for child in children:
             wait_ready(child, token, sleep)
         container = call("POST", media, token, {"media_type": "CAROUSEL", "children": ",".join(children),
-                                                "caption": post["caption"]})["id"]
+                                                "caption": post["caption"], **AI_LABEL})["id"]
     wait_ready(container, token, sleep)
     return call("POST", f"{API}/{user_id}/media_publish", token, {"creation_id": container})["id"]
 
