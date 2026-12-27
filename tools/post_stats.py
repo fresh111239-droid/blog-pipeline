@@ -48,6 +48,11 @@ SECTION_RE = re.compile(r"^(?:#{2,3}\s|▍)")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 HL_RE = re.compile(r"==(.+?)==")
 HASHTAG_COUNT = 10
+LATIN_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\([^)]*\)")
+URL_RE = re.compile(r"https?://\S+")
+ACRONYM_RE = re.compile(r"[A-Z]{2,}(?![a-z])")  # IRP, KRX, the GPT in ChatGPT; not the C of Chat
+ACRONYM_MAX = 5
 HASHTAG_LINE_RE = re.compile(r"^#[^\s#]+(?:\s+#[^\s#]+)*\s*$")
 # Relative dates change meaning after publishing. "내일배움카드" is a programme name.
 RELATIVE_DATE_RE = re.compile(
@@ -287,8 +292,27 @@ def unconfirmed_problems(text: str) -> list[str]:
     return [f"미확인 문장 {len(sentences)}개: {shown} (확인한 내용만 쓰고 이 문장은 뺀다)"]
 
 
-def stats(text: str, keywords: dict | None = None) -> dict:
-    """Measure a draft. Keyword rules run only when a keyword map is given."""
+def latin_words(text: str) -> list[str]:
+    """Latin-letter words of 2+ chars, leaving out markdown links and bare URLs (copied titles/addresses)."""
+    return [w for w in LATIN_RE.findall(URL_RE.sub(" ", MD_LINK_RE.sub(" ", text))) if len(w) >= 2]
+
+
+def case_problems(text: str, reference: str = "") -> list[str]:
+    """style-guide 1-8 (2026-12-27): acronyms in capitals. Autocomplete returns "irp"·"krx"·"챗gpt";
+    when the post or research.md writes the same letters in capitals (IRP, KRX, the GPT of ChatGPT),
+    the lowercase form is flagged. Ordinary words (projects, pre) are left alone."""
+    own = latin_words("\n".join([title_line(text)] + body_lines(text)))
+    caps = set(ACRONYM_RE.findall(" ".join(own + latin_words(reference))))
+    fixes = sorted({w for w in own if w.islower() and len(w) <= ACRONYM_MAX and w.upper() in caps})
+    if not fixes:
+        return []
+    shown = ", ".join(f"{w}→{w.upper()}" for w in fixes)
+    return [f"영문 약어 소문자: {shown} (공식 표기 대문자로. 키워드도 같은 표기, style-guide 1-8)"]
+
+
+def stats(text: str, keywords: dict | None = None, reference: str = "") -> dict:
+    """Measure a draft. Keyword rules run only when a keyword map is given.
+    `reference` is research.md, used to learn the standard case of English terms."""
     body = body_lines(text)
     plain = [line for line in body if not SECTION_RE.match(line)]
     bolds = [m for line in plain for m in BOLD_RE.findall(line)]
@@ -320,6 +344,7 @@ def stats(text: str, keywords: dict | None = None) -> dict:
     problems += hashtag_problems(text)
     problems += relative_date_problems(text)
     problems += unconfirmed_problems(text)
+    problems += case_problems(text, reference)
     if keywords is not None:
         kw_problems, kw_notes = keyword_problems(text, keywords)
         problems += kw_problems
@@ -339,7 +364,9 @@ def main() -> int:
         print(f"cannot read {path}: {exc}", file=sys.stderr)
         return 2
     keywords, load_problems = load_keywords(path)
-    result = stats(text, keywords)
+    research = path.parent / "research.md"
+    reference = research.read_text(encoding="utf-8", errors="replace") if research.exists() else ""
+    result = stats(text, keywords, reference)
     if load_problems:
         result = {**result, "ok": False, "problems": result["problems"] + load_problems}
     sys.stdout.reconfigure(encoding="utf-8")

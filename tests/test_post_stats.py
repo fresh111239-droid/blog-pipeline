@@ -189,7 +189,8 @@ def test_keyword_match_ignores_case_and_spaces():
     text = make_kw_post(title="PS 포탈, PS5 없이 되나?", intro="ps포탈은 SIE 제품이다.",
                         heads=("클라우드 조건", "가격", "지원 게임"))
     text = text.replace("보금자리론은 금리 신청", "PS 포탈 클라우드 가격")
-    assert kw_problems(text, kw) == []
+    # keyword matching ignores case; the separate case rule (style-guide 1-8) still flags "ps"
+    assert [p for p in kw_problems(text, kw) if "영문 약어" not in p] == []
 
 
 def test_sub_keywords_must_be_used():
@@ -283,3 +284,32 @@ def test_unconfirmed_sentences_fail():
 def test_confirmed_future_plan_passes():
     post = make_post(2200).replace("가" * 30, "국토교통부는 세부 기준을 2027년 1월 발표한다고 밝혔다.", 1)
     assert stats(post)["ok"], stats(post)["problems"]
+
+
+def test_lowercase_acronym_mixed_with_standard_form_fails():
+    # 2026-12-27: autocomplete gave "irp", the post kept it next to "IRP"
+    post = make_post(2200).replace("## ▍1. 소제목", "## ▍1. 연금저축 irp 세액공제 한도\nIRP 납입분과 irp 한도.")
+    result = stats(post)
+    assert not result["ok"]
+    assert any("irp→IRP" in p for p in result["problems"]), result["problems"]
+
+
+def test_lowercase_acronym_checked_against_research_form():
+    post = make_post(2200).replace("## ▍1. 소제목", "## ▍1. krx 금현물 인출")
+    assert any("krx→KRX" in p for p in stats(post, reference="KRX 금시장 (https://krx.co.kr/gold)")["problems"])
+    assert not any("krx" in p for p in stats(post)["problems"])  # nothing to compare with -> not flagged
+
+
+def test_case_check_ignores_links_and_units():
+    related = "[연금저축 irp 정리](https://blog.example.com/irp-guide)"
+    post = make_post(2200).replace("## ▍1. 소제목", f"## ▍1. IRP 정리\n{related}\n금 1kg 기준.")
+    # the link text and URLs are copied titles: never flagged; units stay as research writes them
+    result = stats(post, reference="https://x.com/IRP 금 1kg당")
+    assert result["ok"], result["problems"]
+
+
+def test_ordinary_words_and_camel_case_acronyms():
+    post = make_post(2200).replace("## ▍1. 소제목", "## ▍1. 챗gpt projects 기능\nbattery pre conditioning.")
+    problems = stats(post, reference="ChatGPT Projects, Battery Pre Conditioning")["problems"]
+    assert any("gpt→GPT" in p for p in problems), problems
+    assert not any("projects→" in p or "pre→" in p for p in problems)
