@@ -5,6 +5,8 @@ name: Instagram publish
 # earlier set with posts left (a missed day, an Instagram block). insta_publish.py --min-gap 55
 # posts nothing until 55 minutes after the account's latest post, so GitHub's late, dropped or
 # bunched-up scheduled runs never cause a burst (Instagram blocked the account after one, 2026-12-24).
+# IG_PAUSE_UNTIL (repository variable, YYYY-MM-DD KST) stops scheduled posting before that date and
+# resumes on it by itself; manual runs still work. Set 2026-12-27 for a week after the Instagram block.
 # Nothing is posted until the repository variable INSTAGRAM_ENABLED is "true";
 # until then every run is a dry run that only lists what it would post.
 on:
@@ -46,6 +48,7 @@ jobs:
         env:
           DATE_IN: ${{ inputs.date }}
           EVENT: ${{ github.event_name }}
+          PAUSE_UNTIL: ${{ vars.IG_PAUSE_UNTIL }}
         run: |
           if [ "${{ vars.INSTAGRAM_ENABLED }}" = "true" ] && [ "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" != "true" ]; then
             echo "dry=false" >> "$GITHUB_OUTPUT"
@@ -53,6 +56,11 @@ jobs:
             echo "dry=true" >> "$GITHUB_OUTPUT"
           fi
           TODAY=$(TZ=Asia/Seoul date +%F)
+          if [ "$EVENT" = "schedule" ] && [[ "$PAUSE_UNTIL" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ "$TODAY" < "$PAUSE_UNTIL" ]]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "Paused until $PAUSE_UNTIL (IG_PAUSE_UNTIL)."
+            exit 0
+          fi
           if [ "$EVENT" = "workflow_dispatch" ]; then
             D="${DATE_IN:-$TODAY}"
             [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::date must be YYYY-MM-DD"; exit 1; }
