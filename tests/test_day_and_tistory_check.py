@@ -63,6 +63,12 @@ def test_tistory_numbers_images_and_links_must_come_from_the_naver_post():
     assert numbers(OLD) == {"0.06", "62.4", "1", "6"}  # list numbers and addresses are not facts
 
 
+def test_tistory_post_needs_its_own_summary():
+    with_summary = OLD.replace("▍1. 보수", "① 비중: 62.4%다.\n② 보수: 0.06%다.\n③ 예: 1만 달러면 6달러다.\n\n▍1. 보수")
+    assert any("3줄 요약" in p for p in tistory_check(OLD, OLD)["problems"])
+    assert not any("요약" in p for p in tistory_check(with_summary, OLD)["problems"])
+
+
 def test_tistory_copy_is_caught_and_rewrite_passes():
     assert shared_ratio(OLD, OLD) == 1.0
     rewrite = OLD.replace("VT는 미국 비중이 62.4%인 상장지수펀드이고 보수는 연 0.06%다.",

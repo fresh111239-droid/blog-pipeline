@@ -12,6 +12,7 @@ autocomplete, tools/keyword_suggest.py). The main keyword must open the title
 (first 10 chars, once), appear in the intro and 2~6 times in the body; each sub
 must appear and at least one 소제목 must carry the main or a sub keyword.
 A missing keywords.json is a problem.
+Every post carries a three-line summary (① ② ③) under the intro for busy readers (style-guide 5-1).
 Prints one JSON object and exits 1 when a limit is broken, so the
 orchestrator can use it at gate F. A short body is fixed by adding
 research.md content, never by padding (style-guide 7-4).
@@ -42,6 +43,14 @@ RELATED_MAX = 3  # blog_index.py related gives up to 3
 # style-guide 6-3 (2026-12-31): the shape of the post, chosen per topic and written in keywords.json `form`.
 FORMS = ("비교형", "따라 하기형", "계산형", "일정형", "질문답형")
 OWN_CHECK_MAX = 2
+# style-guide 5-1 (2026-12-31 사용자 결정): three lines under the intro, "① 이름: 내용".
+SUMMARY_MARKS = "①②③"
+SUMMARY_LINE_MAX = 60
+CIRCLED_LINE_RE = re.compile(r"[①-⑨]")
+SUMMARY_BLOCK_RE = re.compile(r"^①.*\n\s*②.*\n\s*③", re.M)
+LIST_NO_RE = re.compile(r"^\s*(?:#{2,3}\s*)?(?:▍\s*)?\d{1,2}\.\s+")  # "▍1. ", "2. ": numbering, not a fact
+SUMMARY_LINE_RE = re.compile(r"^[①-⑨]\s*[^:：]{1,20}[:：]\s+\S")
+NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
 SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
@@ -184,7 +193,8 @@ def placement_problems(text: str, main: str, subs: list[str]) -> list[str]:
     elif len(main_re.findall(title)) > 1:
         problems.append(f"제목에서 메인 키워드 '{main}' 반복")
     first_head = next((i for i, line in enumerate(body) if SECTION_RE.match(line)), len(body))
-    if not main_re.search(plain_text(body[:first_head])):
+    intro = [line for line in body[:first_head] if not CIRCLED_LINE_RE.match(line)]
+    if not main_re.search(plain_text(intro)):
         problems.append(f"도입(첫 소제목 앞)에 메인 키워드 '{main}'가 없다")
     uses = len(main_re.findall(plain_text(body)))
     if not KEYWORD_USES_MIN <= uses <= KEYWORD_USES_MAX:
@@ -270,6 +280,40 @@ def form_problems(text: str, keywords: dict) -> list[str]:
     return [f"{form}인데 {missing} (style-guide 6-3)"] if missing else []
 
 
+def number_set(text: str) -> set[str]:
+    """Numbers in one form, so 09:00 = 9시, 3.50% = 3.5% and 01-05 = 1월 5일."""
+    found = NUMBER_RE.findall(re.sub(r"(\d):00(?!\d)", r"\1", text).replace(",", ""))
+    return {(n.rstrip("0").rstrip(".") if "." in n else n).lstrip("0") or "0" for n in found}
+
+
+def summary_problems(text: str) -> list[str]:
+    """style-guide 5-1: exactly ① ② ③ between the intro and the first heading, each "이름: 내용", and no
+    number the rest of the post leaves unexplained. build_upload turns every line that starts with a
+    circled number into the summary box, so none may stand elsewhere."""
+    body = body_lines(text)
+    first_head = next((i for i, line in enumerate(body) if SECTION_RE.match(line)), len(body))
+    lines = [line.strip() for line in body[:first_head] if CIRCLED_LINE_RE.match(line)]
+    if "".join(line[0] for line in lines) != SUMMARY_MARKS:
+        return [f"도입 아래 3줄 요약(①②③)이 {len(lines)}줄이다 (첫 소제목 앞에 ①②③ 한 줄씩, 들여쓰기 없이. style-guide 5-1)"]
+    problems = []
+    if not SUMMARY_BLOCK_RE.search(text):
+        problems.append("요약 ①②③ 사이에 이미지나 다른 글이 있다 (세 줄을 붙여 쓴다)")
+    stray = [line for line in body[first_head:] if CIRCLED_LINE_RE.match(line)]
+    if stray:
+        problems.append(f"요약 밖에서 ①로 시작하는 줄 {len(stray)}개 (본문 목록은 '1. ' 형식으로 쓴다)")
+    plain = [line for line in lines if not SUMMARY_LINE_RE.match(line)]
+    if plain:
+        problems.append(f"이름이 없는 요약 줄 {len(plain)}개 ('① 이름: 내용' 형식)")
+    long = [line for line in lines if len(line) > SUMMARY_LINE_MAX]
+    if long:
+        problems.append(f"{SUMMARY_LINE_MAX}자 넘는 요약 줄 {len(long)}개")
+    rest = "\n".join(LIST_NO_RE.sub("", line) for line in body if line.strip() not in lines)
+    lost = sorted(number_set(" ".join(lines)) - number_set(rest))
+    if lost:
+        problems.append(f"요약에만 있고 본문에 없는 숫자: {', '.join(lost)} (본문과 같은 표기로 쓴다)")
+    return problems
+
+
 def own_check_problems(keywords: dict) -> list[str]:
     """`own_check`: what the user can capture before posting. Shown in the upload file's info box only."""
     value = keywords.get("own_check")
@@ -287,7 +331,7 @@ def keyword_problems(text: str, keywords: dict) -> tuple[list[str], list[str]]:
         return problems, []
     problems, notes = suggestion_problems(keywords)
     problems += placement_problems(text, keywords["main"], keywords["subs"])
-    problems += form_problems(text, keywords) + own_check_problems(keywords)
+    problems += summary_problems(text) + form_problems(text, keywords) + own_check_problems(keywords)
     return problems + intel_problems(text, keywords), notes
 
 

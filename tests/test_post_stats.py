@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from post_stats import stats  # noqa: E402
+from post_stats import SUMMARY_LINE_MAX, stats, summary_problems  # noqa: E402
 
 
 LINKED_SOURCE = "- [기관, 자료명 (2026년 12월 9일)](https://example.go.kr/a)"
@@ -138,10 +138,13 @@ KW = {"main": "보금자리론", "subs": ["금리", "신청"],
                                  "google": ["보금자리론 자격"]}}}
 
 
+SUMMARY = ("① 대상: 무주택 가구다.", "② 한도: 주택금융공사가 정한다.", "③ 신청: 앱에서 한다.")
+
+
 def make_kw_post(title: str = "보금자리론 금리 4.2%, 신청 조건은?",
                  intro: str = "보금자리론 금리는 4.2%다.", uses: int = 3,
                  heads: tuple = ("신청은 어디서 하나", "소득 기준은", "만기는")) -> str:
-    parts = ["# " + title, "", intro, ""]
+    parts = ["# " + title, "", intro, "", *SUMMARY, ""]
     per = 2200 // len(heads)
     for i, head in enumerate(heads):
         parts.append(f"▍{i + 1}. {head}")
@@ -337,3 +340,66 @@ def test_own_check_format():
     item = {"what": "앱의 보수 화면", "where": "비용 소제목 아래"}
     assert own_check_problems({"own_check": [item]}) == [] and own_check_problems({}) == []
     assert own_check_problems({"own_check": [item] * 3}) and own_check_problems({"own_check": [{"what": "x"}]})
+
+
+def summary_post(*lines: str, body: str = "금리는 4.2%다.") -> str:
+    return "\n".join(["# 제목", "", "도입이다.", "", *lines, "", "▍소제목", body, "", "참고 출처", LINKED_SOURCE])
+
+
+def test_three_line_summary_passes():
+    assert summary_problems(summary_post("① 금리: 4.2%다.", "② 대상: 무주택 가구다.", "③ 신청: 앱에서 한다.")) == []
+
+
+def test_summary_needs_exactly_three_numbered_lines():
+    assert "0줄" in summary_problems(summary_post())[0]
+    assert "2줄" in summary_problems(summary_post("① 금리: 4.2%다.", "② 대상: 무주택 가구다."))[0]
+    assert summary_problems(summary_post("① 금리: 4.2%다.", "① 대상: 무주택 가구다.", "③ 신청: 앱에서 한다."))
+
+
+def test_summary_belongs_above_the_first_heading():
+    late = summary_post(body="① 금리: 4.2%다.\n② 대상: 무주택 가구다.\n③ 신청: 앱에서 한다.")
+    assert "0줄" in summary_problems(late)[0]
+
+
+def test_summary_lines_are_labelled_and_short():
+    assert "이름" in summary_problems(summary_post("① 4.2%다.", "② 대상: 무주택 가구다.", "③ 신청: 앱에서 한다."))[0]
+    long = "③ 신청: " + "가" * SUMMARY_LINE_MAX
+    assert "넘는" in summary_problems(summary_post("① 금리: 4.2%다.", "② 대상: 무주택 가구다.", long))[0]
+
+
+def test_summary_numbers_must_be_explained_in_the_body():
+    problems = summary_problems(summary_post("① 금리: 4.2%다.", "② 한도: 3억 원이다.", "③ 신청: 앱에서 한다."))
+    assert len(problems) == 1 and "3" in problems[0] and "4.2" not in problems[0]
+
+
+def test_missing_summary_is_reported_with_keywords():
+    without = "\n".join(line for line in make_kw_post().splitlines() if line not in SUMMARY)
+    assert any("3줄 요약" in p for p in kw_problems(without))
+
+
+GOOD = ("① 금리: 4.2%다.", "② 대상: 무주택 가구다.", "③ 신청: 앱에서 한다.")
+
+
+def test_circled_lines_elsewhere_would_become_a_second_box():
+    problems = summary_problems(summary_post(*GOOD, body="금리는 4.2%다.\n① 가입\n② 확인"))
+    assert len(problems) == 1 and "2개" in problems[0]
+    split = summary_problems(summary_post(GOOD[0], "", "![가](./images/a.png)", "", *GOOD[1:]))
+    assert len(split) == 1 and "이미지" in split[0]
+    assert "0줄" in summary_problems(summary_post(*("  " + line for line in GOOD)))[0]  # indented: no box
+
+
+def test_summary_numbers_match_other_ways_of_writing_them():
+    lines = ("① 마감: 09:00까지다.", "② 금리: 3.50%다.", "③ 발표: 2027-01-05에 한다.")
+    body = "9시에 마감한다. 금리는 3.5%다. 2027년 1월 5일에 발표한다."
+    assert summary_problems(summary_post(*lines, body=body)) == []
+    assert "30" in summary_problems(summary_post("① 마감: 09:30까지다.", *GOOD[1:], body="9시에 마감한다."))[0]
+
+
+def test_heading_and_list_numbers_do_not_explain_a_summary_number():
+    text = summary_post("① 한도: 3억 원이다.", *GOOD[1:], body="1. 연다\n2. 고른다\n3. 누른다")
+    assert "3" in summary_problems(text)[0]
+
+
+def test_summary_does_not_count_as_the_intro():
+    post = make_kw_post(intro="도입이다.").replace("② 한도: 주택금융공사가", "② 한도: 보금자리론은 공사가")
+    assert any("도입(첫 소제목 앞)" in p for p in kw_problems(post))

@@ -17,7 +17,7 @@ MD = """# 서울 아파트 -0.01%
 
 도입 문장이다. 핵심은 **-0.01%**다.
 
-① 전국 0.03% 상승
+① 전국: 0.03% 상승
 ② 서울 -0.01%
 
 ▍1. 지역별 변동률
@@ -84,6 +84,16 @@ def test_build_writes_both_files(tmp_path):
     assert ">1. 지역별 변동률</h2>" in tistory_body and '<strong><span style="color:#1f5fbf">-0.01%</span></strong>' in tistory_body
     assert "#서울아파트" not in tistory_body
     assert "서울아파트, 한국부동산원, 아파트전세" in tistory
+
+
+def test_summary_box_has_a_title_and_bold_labels(tmp_path):
+    folder = make_post(tmp_path)
+    assert build(folder, "부동산")["ok"]
+    for name, tag in ((NAVER_FILE, "b"), (TISTORY_FILE, "strong")):
+        body = (folder / name).read_text(encoding="utf-8").split('<div id="body">', 1)[1]
+        assert body.count("바쁘면 이것만") == 1
+        assert f"① <{tag}>전국</{tag}>: 0.03% 상승" in body
+        assert "② 서울 -0.01%" in body  # a line without a label is kept as it is
 
 
 def test_missing_image_fails(tmp_path):

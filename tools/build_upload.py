@@ -59,6 +59,7 @@ SECTION_RE = re.compile(r"^(?:#{2,3}\s*)?▍\s*(?P<t>.+)$")
 H3_RE = re.compile(r"^(?:###\s+(?P<a>.+)|\*\*(?P<b>[^*]+)\*\*)\s*$")
 HASHTAG_RE = re.compile(r"^#\S+(?:\s+#\S+)*\s*$")
 SUMMARY_MARKS = "①②③④⑤⑥⑦⑧⑨"
+SUMMARY_TITLE = "바쁘면 이것만"  # 도입 아래 3줄 요약 상자의 이름 (style-guide 5-1, 2026-12-31 사용자 결정)
 AI_NOTICE_HEAD = "※ 일부 이미지는 AI"
 # 문단 전체가 링크 하나뿐인 줄 = 관련 글 링크 줄(8-4-1). 티스토리 파일에서는 뺀다.
 LINK_ONLY_RE = re.compile(r"^\[[^\]]+\]\(https?://[^)\s]+\)$")
@@ -186,6 +187,11 @@ def labeled(text: str, bold_tag: str) -> str:
     return inline(text, bold_tag)
 
 
+def summary_line(text: str, bold_tag: str) -> str:
+    """Summary line "① 기준일: ..." -> the mark, then the label in bold."""
+    return f"{text[0]} {labeled(text[1:].strip(), bold_tag)}"
+
+
 def inline(text: str, bold_tag: str) -> str:
     out = html.escape(text, quote=False)
     out = re.sub(r"\*\*(.+?)\*\*", rf'<{bold_tag}><span style="color:{ACCENT}">\1</span></{bold_tag}>', out)
@@ -310,8 +316,8 @@ def naver_body(blocks: list[Block], folder: Path) -> str:
 
     def flush_summary():
         if summary_run:
-            head = _np(f'<span style="color:{ACCENT}">한눈에 보기</span>', 15, True)
-            out.extend([_box(head + "".join(_np(inline(s, "b")) for s in summary_run), "#f4f7fc", ACCENT), BLANK, BLANK])
+            head = _np(f'<span style="color:{ACCENT}">{SUMMARY_TITLE}</span>', 15, True)
+            out.extend([_box(head + "".join(_np(summary_line(s, "b")) for s in summary_run), "#f4f7fc", ACCENT), BLANK, BLANK])
             summary_run.clear()
 
     for b in blocks:
@@ -382,8 +388,8 @@ def tistory_body(blocks: list[Block], folder: Path, thumb: str | None, title: st
     def flush_summary():
         if summary_run:
             out.append(f'<blockquote style="margin:0 0 44px;padding:18px 22px;border-left:4px solid {ACCENT};background-color:#f4f7fc">'
-                       f'<p style="margin:0 0 8px;font-weight:bold;color:{ACCENT}">한눈에 보기</p>'
-                       + "".join(f'<p style="margin:4px 0;line-height:1.8">{inline(s, "strong")}</p>' for s in summary_run) + "</blockquote>")
+                       f'<p style="margin:0 0 8px;font-weight:bold;color:{ACCENT}">{SUMMARY_TITLE}</p>'
+                       + "".join(f'<p style="margin:4px 0;line-height:1.8">{summary_line(s, "strong")}</p>' for s in summary_run) + "</blockquote>")
             summary_run.clear()
 
     for b in blocks:
