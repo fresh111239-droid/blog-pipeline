@@ -38,7 +38,10 @@ KEYWORD_USES_MAX = 6
 SUBS_MIN = 2
 SUBS_MAX = 3
 # seo-guide 4-4: words top blogs share (`common`), words the AI 브리핑 uses (`brief`), earlier posts to link (`related`).
-RELATED_MAX = 2
+RELATED_MAX = 3  # blog_index.py related gives up to 3
+# style-guide 6-3 (2026-12-31): the shape of the post, chosen per topic and written in keywords.json `form`.
+FORMS = ("비교형", "따라 하기형", "계산형", "일정형", "질문답형")
+OWN_CHECK_MAX = 2
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
 SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
@@ -240,6 +243,43 @@ def intel_problems(text: str, keywords: dict) -> list[str]:
     return problems
 
 
+def has_table(body: list[str]) -> bool:
+    return any(re.match(r"^\s*\|[\s:|-]+\|\s*$", line) for line in body)
+
+
+def form_problems(text: str, keywords: dict) -> list[str]:
+    """The part every form cannot do without (style-guide 6-3)."""
+    form = keywords.get("form")
+    if form is None:
+        return []
+    if form not in FORMS:
+        return [f"keywords.json의 form '{form}'은 없는 글 틀이다 ({'·'.join(FORMS)})"]
+    body = body_lines(text)
+    plain = plain_text(body)
+    unlinked = re.sub(r"\[[^\]]*\]\([^)]*\)|https?://\S+", "", "\n".join(body)).replace("==", "")
+    steps = sum(1 for line in body if re.match(r"^\s*\d{1,2}\.\s+\S", line))
+    questions = sum(1 for line in body if SECTION_RE.match(line) and "?" in line)
+    dates = len(re.findall(r"\d{1,2}월\s?\d{1,2}일", plain))
+    missing = {
+        "비교형": None if has_table(body) else "비교 표가 없다",
+        "따라 하기형": None if steps >= 3 else f"번호 단계 {steps}개 (기준 3개 이상)",
+        "계산형": None if re.search(r"\d[^\n=×÷]{0,20}[×÷=]\s*\(?[\d,]", unlinked) else "계산 과정(× ÷ = 이 든 식)이 없다",
+        "일정형": None if has_table(body) and dates >= 2 else "날짜가 든 일정 표가 없다",
+        "질문답형": None if questions >= 2 else f"물음표 소제목 {questions}개 (기준 2개 이상)",
+    }[form]
+    return [f"{form}인데 {missing} (style-guide 6-3)"] if missing else []
+
+
+def own_check_problems(keywords: dict) -> list[str]:
+    """`own_check`: what the user can capture before posting. Shown in the upload file's info box only."""
+    value = keywords.get("own_check")
+    if value is None:
+        return []
+    ok = isinstance(value, list) and len(value) <= OWN_CHECK_MAX and all(
+        isinstance(v, dict) and v.get("what") and v.get("where") for v in value)
+    return [] if ok else [f"keywords.json의 own_check는 {{what, where}} 목록이고 {OWN_CHECK_MAX}개 이하다"]
+
+
 def keyword_problems(text: str, keywords: dict) -> tuple[list[str], list[str]]:
     """seo-guide 2-2·4-2: keyword map from keywords.json, checked against title and body."""
     problems = keyword_format_problems(keywords)
@@ -247,6 +287,7 @@ def keyword_problems(text: str, keywords: dict) -> tuple[list[str], list[str]]:
         return problems, []
     problems, notes = suggestion_problems(keywords)
     problems += placement_problems(text, keywords["main"], keywords["subs"])
+    problems += form_problems(text, keywords) + own_check_problems(keywords)
     return problems + intel_problems(text, keywords), notes
 
 
@@ -364,6 +405,8 @@ def main() -> int:
         print(f"cannot read {path}: {exc}", file=sys.stderr)
         return 2
     keywords, load_problems = load_keywords(path)
+    if keywords is not None and not keywords.get("form"):
+        load_problems = load_problems + [f"keywords.json에 글 틀(form)이 없다 ({'·'.join(FORMS)}, style-guide 6-3)"]
     research = path.parent / "research.md"
     reference = research.read_text(encoding="utf-8", errors="replace") if research.exists() else ""
     result = stats(text, keywords, reference)

@@ -15,6 +15,7 @@ draft.md를 최종 파일로 조립한다. 글의 내용은 바꾸지 않는다.
 |---|---|
 | `output/[주제]/draft.md` | 이미지 경로가 `![설명](./images/...)`로 치환된 초안 |
 | `output/[주제]/images/` | thumbnail.png, body-1.png, ... |
+| `output/[주제]/tistory.md` | 티스토리용 글(관문 T 통과). 티스토리 업로드 파일은 이 글로 만든다 |
 | 오케스트레이터 프롬프트 | 블로그 카테고리 (국내경제, 해외경제, 암호화폐, 부동산, 대출 / 정책, 자동차, 게임, AI, 애니, 방송, 스포츠, 만화, 건강, 연예, 과학, 자연 중 하나) |
 | `guides/tistory-seo-guide.md` | 티스토리 파일 규칙(7장) |
 
@@ -47,8 +48,8 @@ draft.md를 최종 파일로 조립한다. 글의 내용은 바꾸지 않는다.
 # 점검 항목
 
 - final.md가 draft.md와 같은가
-- 두 업로드 파일이 모두 있는가, build_upload.py 출력이 `ok: true`인가
-- `<img` 개수가 네이버 파일은 final.md의 이미지 수와 같고(대표 이미지 없음), 티스토리 파일은 final.md의 이미지 수 + 1(대표 이미지)이며, 모두 `data:image/png;base64` 또는 `data:image/jpeg;base64`(1MB 넘는 이미지, 출력의 `jpeg_images`)인가. `build_upload` 출력의 `naver_body_bytes`가 4,800,000 이하인가. 아래 항목과 함께 build_upload가 스스로 검사해 `checks`·`problems`에 내므로, 출력을 먼저 보고 파일을 열어 한 번 더 확인한다
+- 두 업로드 파일이 모두 있는가, build_upload.py 출력이 `ok: true`이고 `tistory_source`가 `tistory.md`인가(`tistory-failed.md`가 있는 폴더는 `final.md`가 정상이고, 티스토리 이미지 수도 final.md + 1이다)
+- `<img` 개수가 네이버 파일은 final.md의 이미지 수와 같고(대표 이미지 없음), 티스토리 파일은 tistory.md의 이미지 수 + 1(대표 이미지)이며, 모두 `data:image/png;base64` 또는 `data:image/jpeg;base64`(1MB 넘는 이미지, 출력의 `jpeg_images`)인가. `build_upload` 출력의 `naver_body_bytes`가 4,800,000 이하인가. 아래 항목과 함께 build_upload가 스스로 검사해 `checks`·`problems`에 내므로, 출력을 먼저 보고 파일을 열어 한 번 더 확인한다
 - 두 파일 어디에도 `**`, `[IMAGE :`가 남지 않았는가
 - 네이버 파일 본문(`<div id="body">` 안)에 `class=`, `<h1>`~`<h6>`가 없는가
 - 티스토리 파일 본문에 `<h1>`이 없고, 해시태그 줄이 없는가

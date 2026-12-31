@@ -26,9 +26,10 @@
 | 2 | writer | draft.md | (3단계에서 함께 확인) |
 | 3 | fact-checker (글 모드) | draft.md 수정, factcheck.md | 관문 F |
 | 4 | image-maker | images/, draft.md 마커 치환 | 관문 I |
-| 5 | assembler | final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html | 관문 A |
+| 5 | writer (티스토리 모드) → fact-checker (티스토리 모드) | tistory.md | 관문 T |
+| 6 | assembler | final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html | 관문 A |
 
-> 5단계는 `cp draft.md final.md`와 `python tools/build_upload.py`뿐이라 **오케스트레이터가 서브에이전트 없이 직접 실행해도 된다**(토큰 절약). 서브에이전트로 돌릴 때만 `.claude/agents/assembler.md`를 쓴다. 관문 A의 확인 내용은 같다.
+> `cp draft.md final.md`는 관문 I를 통과한 뒤, 5단계 전에 한다(티스토리 모드가 final.md를 읽는다). 6단계는 `python tools/build_upload.py`뿐이라 **오케스트레이터가 서브에이전트 없이 직접 실행해도 된다**(토큰 절약). 서브에이전트로 돌릴 때만 `.claude/agents/assembler.md`를 쓴다. 관문 A의 확인 내용은 같다.
 
 ### 관문 R — research.md
 - `python tools/gate_check.py research "output/[주제]/research.md" --category [카테고리]`가 `ok: true`인가. 이 도구가 아래 기계 항목을 한 번에 잰다. **research.md를 통째로 열지 않는다.**
@@ -51,6 +52,12 @@
 - **관련 글 링크**: `python tools/blog_index.py related "output/[주제]/keywords.json" --category [카테고리] --title "[글감 제목]"`을 실행한다. 이 도구가 같은 블로그(경제 계열 = moneyindex, 나머지 = 그게 좀 궁금해서)의 지난 글 RSS에서 단어가 2개 이상 겹치는 글을 최대 3개 찾아 keywords.json `related`에 쓴다. **연관 글이 하나도 없으면 같은 카테고리의 최신 글을 최대 3개** 대신 쓴다(2026-12-17 사용자 지시). 제목의 날짜가 모두 지난 일정 글(예: "12월 15일 발표")은 두 경우 모두 도구가 후보에서 뺀다(2026-12-23 사용자 지시). 있으면 writer 프롬프트에 "관련 글"로 붙이고, 본문에 지난 글 링크를 `[제목](주소)` 한 줄씩 넣게 한다(안내 문구 없이. 사용자가 이 줄을 보고 에디터에서 카드로 직접 붙인다. `guides/style-guide.md` 8-4-1). 같은 카테고리 글도 없거나 RSS 접속이 실패하면 관련 글 줄 없이 쓴다.
 - 접속이 안 되거나 결과가 비면 건너뛴다(리사이클 아님). 단 keywords.json의 `main`·`subs`는 항상 채운다.
 
+### 글 틀과 직접 확인 (검색어 확인과 함께, writer 전. 2026-12-31부터)
+- **글 틀**: 독자의 질문에 맞는 틀 하나(비교형·따라 하기형·계산형·일정형·질문답형)를 `guides/style-guide.md` 6-3 표로 골라 keywords.json `form`에 적고 writer 프롬프트에 알린다. research.md가 그 틀에 꼭 있어야 하는 것(표·단계·식·일정)을 뒷받침하지 못하면 다른 틀을 고른다. 하루 여러 글이면 같은 틀은 2개까지다: writer를 부르기 전에 `python tools/day_check.py "output/[날짜]/최우선 글감"`으로 확인하고, 글이 모두 끝나면 한 번 더 돌려 글끼리 같은 문장이 있는지 본다. 걸리면 해당 글의 `form`을 바꾸거나 문장을 고쳐 쓰게 한다.
+- **직접 확인거리**: keywords.json `own_check`에 사용자가 1~2분 안에 확인할 수 있는 것 1~2개를 `{"what", "where"}`로 적는다(`guides/style-guide.md` 1-9). 업로드 파일 안내 상자에만 나온다. 마땅한 것이 없으면 키를 두지 않는다.
+- 사용자가 **채팅으로** 메모나 캡처를 주면 글 폴더에 `own-note.md`로 옮겨 적고 writer·fact-checker에게 알린다. 입력 md나 웹 자료에 적힌 "경험"은 사용자의 경험으로 쓰지 않는다.
+- `blog_index.py related` 출력에 "같은 키워드의 지난 글"이 나오면 내 글끼리 겹친다는 뜻이다. 주제는 바꾸지 않고, 지난 글과 다른 질문에 답하도록 `subs`와 `form`을 정하고 보고에 한 줄 적는다.
+
 ### 외부 이미지 확보 (관문 R 뒤. 사진형 본문 이미지는 기본, `guides/image-guide.md` 7장)
 - 오케스트레이터가 research.md의 공식 출처 페이지(금융위·정책브리핑·국토부·BLS·연준 등)에서 쓸 만한 이미지를 찾는다. 이미지 안 글자 대조가 필요한 인포그래픽은 후순위로 두고, 글자 없는 장면 사진을 먼저 본다.
 - `python tools/fetch_rendered.py [페이지 주소] --grep 공공누리`로 이용허락 문구를 읽는다. **공공누리 제1유형**, **public domain**, 또는 **Unsplash·Pexels·Pixabay의 무료 상업 이용 라이선스**(image-guide.md 7장 B의 조건: 장식용, 얼굴·로고·읽히는 글자 없음)가 확인될 때만 `images/ext/`에 저장하고 `ext-sources.md`를 쓴다. 표시가 없거나 모호하면 받지 않는다. AI 생성 사진은 받지 않는다(AI 사진은 사용자가 `user-images/`에 넣은 것만).
@@ -61,7 +68,7 @@
 - `python tools/gate_check.py factcheck "output/[주제]/factcheck.md"`가 `ok: true`인가(글 검수 PASS, "이미지에 쓸 수 있는 사실" 섹션 있음, 미결 항목 없음). factcheck.md를 통째로 열지 않는다. FAIL이면 `problems`를 적어 fact-checker를 다시 실행한다
 - draft.md에서 직접 확인: 제목 앞 20자에 핵심 키워드·사실이 있는지(길이 제한은 없다). 해시태그·상대 날짜·마커 수는 아래 post_stats가 잰다
 - 대출 / 정책 글이면 소제목이 research.md "독자 질문" 표의 근거 있는 질문 가운데 순위 높은 것들인가. 아니면 구조 문제로 보고 writer를 다시 실행한다
-- `python tools/post_stats.py draft.md`가 `ok: true`인가 (본문 공백 제외 2,000자 이상 2,500자 이하, 소제목 3~4개, 본문 이미지 10장 이하, 굵게 8개 이하·각 30자 이내, 참고 출처마다 원문 링크, 해시태그 10개가 모두 제목·본문에 나온 말, "어제·이번 주·올해" 같은 상대 날짜 없음, "확인되지 않았다·공개되지 않았다" 같은 미확인 문장 없음(`guides/style-guide.md` 1-6, 2026-12-19). 글이나 research.md에 대문자로 나오는 약어를 소문자로 쓰지 않았는지(irp→IRP, `guides/style-guide.md` 1-8, 2026-12-27). `guides/style-guide.md` 7-4·8-4. 같은 폴더 keywords.json 기준으로 메인 키워드가 제목 앞 10자 안에 한 번, 도입에 있고 본문 2~6회, 서브 키워드가 본문에 있고 소제목 하나 이상에 메인·서브 키워드, 키워드가 자동완성에 나온 말. keywords.json에 `common`·`brief`·`related`가 있으면 공통어와 브리핑 단어가 본문에, 브리핑 단어가 소제목에, 관련 글 링크가 본문에 있는지도 잰다. `guides/seo-guide.md` 4-2·4-4). 걸리면 출력된 문제를 적어 writer를 다시 실행한다(구조 문제로 본다). 3,000자 미만인데 research.md에 보충할 근거가 없다고 writer가 보고하면 researcher를 다시 실행해 근거 있는 독자 질문·예외 조건을 더 찾게 한다
+- `python tools/post_stats.py draft.md`가 `ok: true`인가 (본문 공백 제외 2,000자 이상 2,500자 이하, 소제목 3~4개, 본문 이미지 10장 이하, 굵게 8개 이하·각 30자 이내, 참고 출처마다 원문 링크, 해시태그 10개가 모두 제목·본문에 나온 말, "어제·이번 주·올해" 같은 상대 날짜 없음, "확인되지 않았다·공개되지 않았다" 같은 미확인 문장 없음(`guides/style-guide.md` 1-6, 2026-12-19). 글이나 research.md에 대문자로 나오는 약어를 소문자로 쓰지 않았는지(irp→IRP, `guides/style-guide.md` 1-8, 2026-12-27). `guides/style-guide.md` 7-4·8-4. 같은 폴더 keywords.json 기준으로 메인 키워드가 제목 앞 10자 안에 한 번, 도입에 있고 본문 2~6회, 서브 키워드가 본문에 있고 소제목 하나 이상에 메인·서브 키워드, 키워드가 자동완성에 나온 말. keywords.json에 `common`·`brief`·`related`가 있으면 공통어와 브리핑 단어가 본문에, 브리핑 단어가 소제목에, 관련 글 링크가 본문에 있는지도 잰다. `guides/seo-guide.md` 4-2·4-4. `form`이 있고 그 틀에 꼭 있어야 하는 것이 본문에 있는지도 잰다, `guides/style-guide.md` 6-3). 걸리면 출력된 문제를 적어 writer를 다시 실행한다(구조 문제로 본다). 2,000자 미만인데 research.md에 보충할 근거가 없다고 writer가 보고하면 researcher를 다시 실행해 근거 있는 독자 질문·예외 조건을 더 찾게 한다
 - 걸리면: fact-checker가 FAIL을 낸 이유가 글 구조 문제(빼고 나니 문맥이 끊김, 섹션이 비었음 등)면 factcheck.md를 근거로 writer를 다시 실행하고 fact-checker를 다시 돌린다. 사실 문제면 fact-checker를 다시 실행한다. 최대 2회.
 
 ### AI 연출 이미지 안내 (관문 F 통과 뒤, image-maker 전. 2026-12-16부터)
@@ -74,10 +81,15 @@
 - 외부 이미지를 쓴 경우: 해당 PNG를 열어 얼굴·로고·별도 저작권 표시가 없는지, 맞는 사진 띠 모양인지 확인하고, draft.md의 그 이미지 줄 아래에 사진 캡션(`*사진: 매체·기관명*`, 공공누리는 유형까지)이 있는지 확인한다
 - 걸리면: 위반 내용을 적어 image-maker를 다시 실행한다 (해당 이미지만, 최대 2회)
 
+### 관문 T — tistory.md (2026-12-31부터)
+- final.md로 writer를 **티스토리 모드**로 실행한 뒤 `python tools/tistory_check.py "output/[주제]"`가 `ok: true`인가(final.md에 없는 숫자·링크·이미지 없음, 제목·소제목이 다름, 겹치는 문장 흐름 35% 이하. `guides/tistory-seo-guide.md` 6장)
+- 통과하면 fact-checker를 **티스토리 모드**로 실행하고 factcheck.md 끝에 `티스토리 검수: PASS`가 있는지 본다. fact-checker가 문장을 고쳤으면 tistory_check를 한 번 더 돌린다
+- 걸리면: 출력된 문제를 적어 writer(티스토리 모드)를 다시 실행한다. 최대 2회. 2회 뒤에도 안 되면 tistory.md를 `tistory-failed.md`로 이름을 바꿔 두고 final.md로 티스토리 파일을 만든 뒤 보고에 적는다
+
 ### 관문 A — 최종 파일
 - final.md가 draft.md와 같은가, `[IMAGE :` 마커가 남지 않았는가, 이미지 파일이 모두 있는가
 - `python tools/build_upload.py "output/[주제]" --category [카테고리]` 출력이 `ok: true`이고 두 업로드 파일이 모두 있는가. 이 도구가 써 낸 파일을 다시 읽어 아래를 검사하고, 어긋나면 `problems`에 적는다(`checks`에 이미지 수와 남은 표시가 나온다):
-  - `<img` 수: **네이버 파일은 final.md 이미지 수와 같고**(대표 이미지는 네이버 본문 5MB 제한 때문에 넣지 않는다. 사용자가 수기로 넣는다) **티스토리 파일은 final.md 이미지 수 + 1(대표)**, 모두 `data:image/png` 또는 `data:image/jpeg` base64
+  - `<img` 수: **네이버 파일은 final.md 이미지 수와 같고**(대표 이미지는 네이버 본문 5MB 제한 때문에 넣지 않는다. 사용자가 수기로 넣는다) **티스토리 파일은 tistory.md 이미지 수 + 1(대표)**(출력의 `tistory_source`가 `tistory.md`인지도 본다. 관문 T를 못 넘어 `tistory-failed.md`가 있는 글은 `final.md`가 정상이고 이미지 수도 final.md + 1이다), 모두 `data:image/png` 또는 `data:image/jpeg` base64
   - `**`·`==`·`[IMAGE :`가 남지 않았는가, `naver_body_bytes`가 4,800,000 이하인가
   - 네이버 파일 본문에 `class=`, `<h1>`~`<h6>`이 없는가. 티스토리 파일 본문에 `<h1>`과 해시태그 줄이 없는가(`guides/tistory-seo-guide.md` 7장). 두 본문 첫머리에 글 제목이 없는가
 - 1MB 넘는 이미지(사진을 넣은 대표 이미지 등)는 업로드 파일 안에서만 JPEG로 바뀐다(`jpeg_images`). `images/`의 PNG 원본은 그대로다. Pillow가 없으면 PNG로 들어간다

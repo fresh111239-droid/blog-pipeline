@@ -105,3 +105,23 @@ def test_drop_past_schedule_posts():
     assert title_dates(posts[6]) == [date(2026, 12, 11), date(2026, 12, 18), date(2026, 12, 25)]
     kept = [p["url"] for p in drop_past(posts, date(2026, 12, 23))]
     assert kept == ["b", "c", "d", "e", "f", "g"]
+
+
+def titled(n, title, tags=()):
+    return {"title": title, "url": f"https://blog.naver.com/a/{n}", "category": "게임", "tags": list(tags),
+            "published": "2026-12-20T09:00:00+09:00"}
+
+
+def test_series_groups_posts_on_one_subject():
+    from blog_index import series
+    posts = [titled(1, "스위치2 나눔 통신"), titled(2, "젤다 스위치2 업그레이드"), titled(3, "스위치2 SD카드 호환"),
+             titled(4, "아반떼 가격"), titled(5, "투싼 가격"), titled(6, "EV5 가격")]
+    found = series(posts)
+    assert [s["term"] for s in found] == ["스위치2"] and len(found[0]["posts"]) == 3  # "가격" fits any subject
+
+
+def test_same_topic_needs_every_keyword_word():
+    from blog_index import same_topic
+    posts = [titled(1, "연금저축 IRP 세액공제 한도 900만원"), titled(2, "연말정산 월세 세액공제 조건")]
+    assert [p["url"][-1] for p in same_topic(posts, "연금저축 irp 세액공제")] == ["1"]
+    assert same_topic(posts, "") == []

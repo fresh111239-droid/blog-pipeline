@@ -224,3 +224,43 @@ def test_readability_rendering():
     assert '<p style="margin:0 0 28px;line-height:1.9">첫 문장이다. 같은 이야기의 둘째 문장이다.<br>새 줄에서 시작한다.</p>' in tistory
     assert '<h2 style="margin:64px 0 24px' in tistory
     assert LABEL_RE.match("**서울**: 값") is None
+
+
+TISTORY_MD = """# 한국부동산원 기준 서울 아파트 매매 변동률은 얼마인가
+
+서울은 -0.01%다.
+
+▍표로 본 전국과 서울
+
+전국은 0.03% 올랐다.
+
+참고 출처
+- 한국부동산원, 보도자료
+
+#아파트매매 #변동률
+"""
+
+
+def test_tistory_page_uses_its_own_article(tmp_path):
+    folder = make_post(tmp_path)
+    (folder / "final.md").write_text(MD + "\n※ 일부 이미지는 AI를 활용한 연출 이미지로, 실제와 다를 수 있습니다.\n", encoding="utf-8")
+    assert build(folder, "부동산")["tistory_source"] == "final.md"
+    (folder / "tistory.md").write_text(TISTORY_MD, encoding="utf-8")
+    report = build(folder, "부동산")
+    assert report["ok"], report["problems"]
+    assert report["tistory_source"] == "tistory.md" and report["checks"]["tistory_imgs"] == 1  # thumbnail only
+    page = (folder / TISTORY_FILE).read_text(encoding="utf-8")
+    assert "얼마인가" in page and "지역별 변동률" not in page and "아파트매매, 변동률" in page
+    assert "일부 이미지는 AI" in page  # carried over from final.md
+    assert "지역별 변동률" in (folder / NAVER_FILE).read_text(encoding="utf-8")
+
+
+def test_own_check_stays_out_of_the_copied_body(tmp_path):
+    folder = make_post(tmp_path)
+    plan = {"own_check": [{"what": "앱 <화면> 캡처", "where": "1번 아래"}],
+            "related": [{"title": "지난 글", "url": "https://blog.naver.com/a/1"}]}
+    (folder / "keywords.json").write_text(__import__("json").dumps(plan), encoding="utf-8")
+    assert build(folder, "부동산")["ok"]
+    info, body = (folder / NAVER_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)
+    assert "앱 &lt;화면&gt; 캡처" in info and "올린 뒤 이어 주기" in info
+    assert "캡처" not in body and "이어 주기" not in body

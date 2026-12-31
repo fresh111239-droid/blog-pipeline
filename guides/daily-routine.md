@@ -28,7 +28,7 @@ output/[YYYY-MM-DD]/
 │   ├─ card-news.md        (게시용 본문: 카드별 설명, 출처, 해시태그)
 │   └─ src/                (카드 HTML, 캡처 스크립트)
 ├─ 최우선 글감/
-│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/, final.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html)
+│   ├─ [주제1]/            (research.md, draft.md, factcheck.md, images/, final.md, tistory.md, 네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html)
 │   └─ [주제2]/
 ├─ 요청 글감/              (사용자가 그날 따로 요청한 주제. 이 루틴은 만들지 않고 건드리지 않는다. CLAUDE.md 참고)
 └─ 보고.md
@@ -106,10 +106,12 @@ output/[YYYY-MM-DD]/
 
 ## 5. 블로그 글 (머니인덱스 글감 최대 3개 + 그게 좀 궁금해서 글감 최대 3개)
 
-글감마다 `CLAUDE.md`의 순서와 관문(R → F → I → A)을 그대로 따른다.
+글감마다 `CLAUDE.md`의 순서와 관문(R → F → I → T → A)을 그대로 따른다.
 
 - 각 단계는 Agent 도구로 해당 서브에이전트(researcher, writer, fact-checker, image-maker, assembler)를 실행한다. 프롬프트에 주제 폴더 경로와 입력 md에서 뽑은 해당 항목(제목·요약·링크)을 넣는다. 그 이름의 에이전트가 없으면 general-purpose 서브에이전트에 "`.claude/agents/[에이전트].md`를 끝까지 읽고 그대로 따른다"고 지시한다. Agent 도구가 없으면 오케스트레이터가 해당 에이전트 문서를 읽고 직접 수행한다.
 - 관문 R 뒤, writer 전에 `CLAUDE.md`의 "검색어 확인"을 한다. `tools/naver_brief.py`(AI 브리핑·상위 제목·공통어, 실패하면 `naver_serp.py`)로 검색어를 보고, `tools/keyword_suggest.py --out`으로 keywords.json을 만들어 `main`·`subs`·`common`·`brief`를 채운 뒤 `tools/blog_index.py related`로 같은 블로그의 관련 글(`related`)을 붙인다. 글이 6개이므로 한 글에 쓴 검색 조회는 검색어 1~3개로 줄이고, 글마다 일부러 간격을 둔다(병렬로 돌릴 때도 네이버 조회는 한 번에 하나씩). 이 파일이 없으면 관문 F의 post_stats가 통과하지 않는다.
+- **글 틀·직접 확인**: 여섯 글의 keywords.json을 채울 때 `form`과 `own_check`도 함께 정하고(`CLAUDE.md` "글 틀과 직접 확인"), writer를 부르기 전에 `python tools/day_check.py "output/[YYYY-MM-DD]/최우선 글감"`으로 같은 틀이 2개를 넘지 않는지 본다. 모든 글이 끝나면 한 번 더 돌린다.
+- **티스토리 글**: 관문 I 뒤 글마다 writer·fact-checker 티스토리 모드로 `tistory.md`를 만들고 관문 T를 확인한다.
 - researcher에게는 입력 md의 원문 링크를 출발점으로 주되, 그 링크만으로 끝내지 말고 에이전트 규칙의 최소 요건(원문 소스 8개 이상 등)을 채우게 한다.
 - **토큰 절약**: 서브에이전트 프롬프트에는 입력 md의 글감 항목을 통째로 붙이지 않는다. 글감 폴더에 `input.md`(그 항목만 잘라 저장)를 두고 경로만 준다. 관문은 `CLAUDE.md`의 도구 출력(`gate_check.py`·`post_stats.py`·`check_images.py`·`contact_sheet.py`)으로 확인하고 research.md·factcheck.md를 통째로 읽지 않는다.
 - 글감(최대 6개)은 서로 의존하지 않으므로 서브에이전트를 동시에 돌려도 된다. 같은 카테고리에서 2개가 올라온 날(예: 게임 2개)은 키워드가 겹치지 않게 글마다 keywords.json의 `main`을 다르게 정한다.
@@ -130,7 +132,7 @@ output/[YYYY-MM-DD]/
 1. Drive output 폴더(ID `1YpiuHp-PqO73fs4PWs0cdwMTqVGoN5Tu`, 사용자가 만들어 둔 폴더)를 ID로 바로 쓴다. 이 폴더를 새로 만들거나 이름으로 찾지 않는다. 그 안에 `[YYYY-MM-DD]` 폴더를 만들고 생성된 산출물에 해당하는 `최우선 글감`, 주제별 폴더, 해당하는 경우에만 `오늘의 경제뉴스` 폴더를 만든다. 같은 이름 폴더가 이미 있으면 새로 만들지 않고 그 폴더를 쓴다.
 2. **모든 파일을 파일 참조(`base64Content`에 `sha256:<해시>:<절대경로>`)로 올린다.** 텍스트 파일(.md, .html)도 같다. `textContent`나 base64 문자열에 내용을 직접 넣으면 파일 전체가 대화에 실려 토큰이 크게 든다(research.md 하나가 2만 토큰 안팎). `disableConversionToGoogleType: true`를 항상 넣고(빠지면 Google 문서로 바뀐다), `contentMimeType`은 `.md`는 `text/markdown`, `.html`은 `text/html`, `.png`는 `image/png`로 쓴다. 파일 참조가 거부된 파일만 base64를 직접 넣고, 보고.md에 "파일 참조 거부"로 적는다.
 3. 올린 뒤 응답의 `mimeType`과 `fileSize`가 로컬과 같은지 확인한다(Google 문서로 바뀌지 않았는지, 잘리지 않았는지).
-4. **글 폴더마다 올리는 것**: `네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`, `final.md`, `research.md`, `factcheck.md`, 그리고 `images/` 폴더(대표 이미지 `thumbnail.png`와 본문 `body-N.png` 전부. 파일 참조라 토큰이 들지 않고, 네이버 파일에는 대표 이미지가 없으며 사용자가 이미지 파일을 직접 쓰기도 한다). 카드뉴스는 `card-NN.png`와 `card-news.md`.
+4. **글 폴더마다 올리는 것**: `네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`, `final.md`, `tistory.md`, `research.md`, `factcheck.md`, 그리고 `images/` 폴더(대표 이미지 `thumbnail.png`와 본문 `body-N.png` 전부. 파일 참조라 토큰이 들지 않고, 네이버 파일에는 대표 이미지가 없으며 사용자가 이미지 파일을 직접 쓰기도 한다). 카드뉴스는 `card-NN.png`와 `card-news.md`.
 5. **올리지 않는 것**: `draft.md`(final.md와 같다), `images/src/*.html`, `images/_sheet.jpg`, `input.md`, `keywords.json`, `ai_brief.json`, 캡처 스크립트, `node_modules`, 임시 파일. 외부 이미지를 쓴 경우 `images/ext/`와 `ext-sources.md`는 올린다. 올리지 않은 파일은 보고.md에 한 줄로 적는다.
 6. 업로드가 실패하면 같은 파일을 1번 더 시도하고, 그래도 실패하면 보고.md의 "업로드 실패" 목록에 적는다.
 
@@ -147,6 +149,20 @@ python tools/insta_pack.py "output/[YYYY-MM-DD]" --push
 - 출력이 `ok: false`면 `problems`를 보고.md "규칙대로 처리하지 못한 것"에 적고 넘어간다(리사이클 아님). 묶음 폴더 `insta/`는 Drive에 올리지 않는다.
 - 사용자 설정 절차는 `guides/instagram-setup.md`. 게시는 저장소 변수 `INSTAGRAM_ENABLED`가 `true`일 때만 일어난다. 토큰은 GitHub Secrets에만 있고 이 루틴은 토큰을 다루지 않는다.
 
+## 7-2. 검색 노출 점검 (2026-12-31부터)
+
+보고.md를 쓰기 전에 한 번 실행한다. 2일 전과 7일 전에 올린 글(최대 10개, 날짜·블로그를 번갈아)을 네이버 블로그 검색에서 찾아 본다. 1~2분 걸리므로 다른 네이버 조회와 겹치지 않게 한다.
+
+```
+python tools/rank_check.py
+python tools/blog_index.py series
+```
+
+- **검색됨**은 제목에 블로그 이름을 붙이거나 제목을 따옴표로 묶어 찾았을 때 그 글이 나오는지, **순위**는 제목 앞 세 낱말로 찾았을 때 30위 안 몇 번째인지다. 둘은 다른 문제다. "안 나옴"은 두 방법 모두에서 못 찾았다는 뜻이고 누락 확정이 아니다. "확인 실패"는 안 나온 것으로 세지 않는다.
+- 결과는 조회한 순간의 값이다. 이 결과를 보고 규칙·제목·키워드를 스스로 바꾸지 않는다(이미 올린 글도 고치지 않는다). 표를 보고.md에 그대로 옮기기만 한다.
+- `series`는 같은 대상으로 3개 넘게 쓴 묶음을 알려 준다. 대표 글을 쓸지는 사용자가 정한다.
+- 도구가 실패하면 보고.md에 "노출 점검 실패"와 이유를 한 줄 적고 넘어간다(리사이클 아님).
+
 ## 8. 보고.md
 
 마지막에 `output/[YYYY-MM-DD]/보고.md`를 써서 올린다. 아래만 적는다.
@@ -154,6 +170,8 @@ python tools/insta_pack.py "output/[YYYY-MM-DD]" --push
 - 입력 파일 이름
 - 카드뉴스를 제작한 경우 카드 수, 각 카드 제목, 원문과 달라 고친 값, 확인되지 않아 뺀 내용
 - 블로그 글: 확인해 고른 최대 6개(머니인덱스용 3개 + 그게 좀 궁금해서용 3개)와 고른 이유(입력 md의 순서, 옛 형식이면 3-1 점수), 글마다 카테고리와 게시 대상(취재 브리프의 "게시 대상" 줄), 최종 메인 키워드와 입력 메모의 주 검색어가 달랐다면 그 사실, 각 글의 관문별 리사이클 횟수와 이유, 규칙에 따라 뺀 내용
+- 글마다 글 틀(`form`), 직접 확인거리(`own_check`), "같은 키워드의 지난 글"이 있었으면 그 제목, 티스토리 글 제목과 관문 T 결과
+- 검색 노출: 7-2장의 표와 합계 한 줄, 시리즈 후보
 - 인스타 묶음: 올린 브랜치 이름과 글마다 슬라이드 수(`insta_pack.py` 출력)
 - 폰트 대체, 업로드 실패처럼 규칙대로 처리하지 못한 것
 - 사용법 한 줄: "주제 폴더의 업로드 파일을 내려받아 크롬으로 열고, 버튼으로 복사해 에디터 본문에 붙여넣는다. 네이버에 먼저, 티스토리에 나중에 올린다." (Drive 미리보기는 HTML을 코드로 보여 주므로 내려받아 연다)

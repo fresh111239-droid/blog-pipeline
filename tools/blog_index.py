@@ -198,6 +198,12 @@ def drop_past(posts: list[dict], today) -> list[dict]:
     return [p for p in posts if not (dates := title_dates(p)) or max(dates) >= today]
 
 
+def same_topic(posts: list[dict], main: str) -> list[dict]:
+    """Posts whose title already holds every word of the main keyword: the new post would compete with them."""
+    words = [w for w in re.split(r"\s+", main.strip()) if w]
+    return [p for p in posts if words and all(squash(w) in squash(p["title"]) for w in words)]
+
+
 def cmd_related(args) -> int:
     path = Path(args.keywords)
     try:
@@ -225,6 +231,8 @@ def cmd_related(args) -> int:
     for f in found:
         reason = f"겹친 말: {', '.join(f['shared'])}" if f["shared"] else f"같은 카테고리({args.category})"
         print(f"- {f['title']}\n  {f['url']}  ({reason})")
+    for p in same_topic(all_posts, keywords.get("main", "")):
+        print(f"같은 키워드의 지난 글: {p['title']} ({p['published'][:10]}) {p['url']}")
     if by_category:
         print("연관 글이 없어 같은 카테고리 최신 글로 대신했다")
     if not found:
@@ -232,10 +240,36 @@ def cmd_related(args) -> int:
     return 0
 
 
+SERIES_MIN = 3
+GENERIC_TERMS = {"가격", "차이", "신청", "조건", "한국시간", "공개일", "사용법", "일정", "발표", "기준", "계산",
+                 "한도", "방법", "이유", "대상", "지원", "출시일", "미국", "국내", "2026년", "2027년", "12월", "1월"}
+
+
+def series(posts: list[dict], minimum: int = SERIES_MIN) -> list[dict]:
+    """Subjects several posts share (title words and tags): candidates for one overview post that
+    links them all. Words that fit any subject are left out; a group whose posts all sit in a
+    bigger group is dropped."""
+    groups: dict[str, list[dict]] = {}
+    for post in posts:
+        for term in post_terms(post):
+            if len(squash(term)) >= 2 and term not in GENERIC_TERMS and not re.fullmatch(r"[\d.,년월일원%]+", term):
+                groups.setdefault(squash(term), []).append({"term": term, "post": post})
+    kept: list[dict] = []
+    for members in sorted(groups.values(), key=len, reverse=True):
+        urls = {m["post"]["url"] for m in members}
+        if len(urls) < minimum or any(urls <= k["urls"] for k in kept):
+            continue
+        kept.append({"term": members[0]["term"], "urls": urls,
+                     "posts": [{"title": m["post"]["title"], "url": m["post"]["url"]} for m in members]})
+    return kept
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("refresh")
+    group = sub.add_parser("series", help="subjects with several posts, for an overview post")
+    group.add_argument("--top", type=int, default=3)
     related = sub.add_parser("related")
     related.add_argument("keywords", help="keywords.json of the new post")
     related.add_argument("--category", required=True)
@@ -249,6 +283,13 @@ def main() -> int:
             print(f"{name}: 글 {len(blog['posts'])}개")
         for name, err in index["errors"].items():
             print(f"{name} 오류: {err}")
+        return 0
+    if args.command == "series":
+        sys.stdout.reconfigure(encoding="utf-8")
+        for name, blog in refresh()["blogs"].items():
+            print(f"## {name}")
+            for s in series(blog["posts"])[:args.top]:
+                print(f"- {s['term']} ({len(s['posts'])}개): " + " / ".join(p["title"][:24] for p in s["posts"][:6]))
         return 0
     return cmd_related(args)
 

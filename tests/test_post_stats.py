@@ -269,8 +269,8 @@ def test_related_links_must_be_in_the_draft():
 def test_related_list_format_and_limit():
     bad = {**KW, "related": [{"title": "x"}]}
     assert any("related" in p for p in kw_problems(make_kw_post(), bad))
-    many = [{"title": f"글 {i}", "url": f"https://blog.naver.com/econote-333/22450000000{i}"} for i in range(3)]
-    assert any("2개" in p for p in kw_problems(with_related(make_kw_post(), many), {**KW, "related": many}))
+    many = [{"title": f"글 {i}", "url": f"https://blog.naver.com/econote-333/22450000000{i}"} for i in range(4)]
+    assert any("최대 3개" in p for p in kw_problems(with_related(make_kw_post(), many), {**KW, "related": many}))
 
 
 def test_unconfirmed_sentences_fail():
@@ -313,3 +313,27 @@ def test_ordinary_words_and_camel_case_acronyms():
     problems = stats(post, reference="ChatGPT Projects, Battery Pre Conditioning")["problems"]
     assert any("gpt→GPT" in p for p in problems), problems
     assert not any("projects→" in p or "pre→" in p for p in problems)
+
+
+def test_each_form_needs_its_own_part():
+    from post_stats import FORMS, form_problems
+    plain = "# 제목\n\n도입이다.\n\n▍소제목\n설명이다."
+    assert len(FORMS) == 5 and all(form_problems(plain, {"form": f}) for f in FORMS)
+    table = "\n| 구분 | 값 |\n|---|---|\n| 시작 | 1월 4일 |\n| 끝 | 1월 19일 |"
+    assert form_problems(plain + table, {"form": "비교형"}) == []
+    assert form_problems(plain + table, {"form": "일정형"}) == []
+    assert form_problems(plain + "\n1. 연다\n2. 고른다\n3. 누른다", {"form": "따라 하기형"}) == []
+    assert form_problems(plain + "\n1,000만 원 × 0.03% = 3,000원이다.", {"form": "계산형"}) == []
+    assert form_problems(plain + "\n==핵심 문장 2개다.==", {"form": "계산형"})  # highlight marks are not a formula
+    assert form_problems(plain + "\n[2026년 비교](https://blog.naver.com/a/1?from=2)", {"form": "계산형"})
+    assert form_problems(plain + "\n(5,500만 원 - 1,375만 원) × 15%다.", {"form": "계산형"}) == []
+    asks = "# 제목\n\n▍되나?\n된다.\n\n▍얼마인가?\n1만 원이다."
+    assert form_problems(asks, {"form": "질문답형"}) == []
+    assert form_problems(plain, {"form": "소설형"}) and form_problems(plain, {}) == []
+
+
+def test_own_check_format():
+    from post_stats import own_check_problems
+    item = {"what": "앱의 보수 화면", "where": "비용 소제목 아래"}
+    assert own_check_problems({"own_check": [item]}) == [] and own_check_problems({}) == []
+    assert own_check_problems({"own_check": [item] * 3}) and own_check_problems({"own_check": [{"what": "x"}]})

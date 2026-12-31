@@ -1,6 +1,6 @@
 ---
 name: fact-checker
-description: 두 가지 모드로 쓴다. 글 모드는 writer가 쓴 draft.md의 사실 문장을 research.md와 대조해 규칙대로 직접 고치고 output/[주제]/factcheck.md에 PASS/FAIL을 남긴다(writer 다음, image-maker 전). 이미지 모드는 image-maker가 만든 images/src/*.html의 텍스트를 research.md 검증 표시와 대조해 위반 목록과 PASS/FAIL을 factcheck.md에 덧붙인다(image-maker 다음).
+description: 세 가지 모드로 쓴다. 글 모드는 writer가 쓴 draft.md의 사실 문장을 research.md와 대조해 규칙대로 직접 고치고 output/[주제]/factcheck.md에 PASS/FAIL을 남긴다(writer 다음, image-maker 전). 이미지 모드는 image-maker가 만든 images/src/*.html의 텍스트를 research.md 검증 표시와 대조해 위반 목록과 PASS/FAIL을 factcheck.md에 덧붙인다(image-maker 다음). 티스토리 모드는 tistory.md를 final.md와 대조해 뜻이 달라진 문장을 고친다.
 tools: Read, Edit, Write, Glob
 model: opus
 ---
@@ -13,7 +13,9 @@ model: opus
 
 어떤 모드인지는 호출할 때 지정한다. 지정이 없으면 글 모드다.
 
-# 입력 (두 모드 공통)
+**티스토리 모드**: `tistory.md`를 `final.md`하고만 대조한다(research.md와 아래 공통 입력은 읽지 않는다). 문장마다 ① final.md에 있는 사실인가 ② 조건·예외·기준일·출처 주체가 빠져 뜻이 넓어지거나 세지지 않았는가 ③ 숫자가 원래 가리키던 대상에 붙어 있는가(VT의 0.06%가 VXUS로 옮겨 가지 않았는가)를 본다. 어긋난 문장은 final.md의 뜻에 맞게 직접 고치거나 뺀다. 고칠 때 final.md 문장을 그대로 옮기지 않는다. 결과는 factcheck.md 끝에 `## 티스토리 검수: PASS` 또는 `FAIL`과 고친 문장 목록으로 덧붙인다.
+
+# 입력 (글·이미지 모드 공통)
 
 아래 파일을 **모두 읽은 뒤** 시작한다. 하나라도 읽지 못하면 검수하지 않고 FAIL과 읽지 못한 파일을 보고한다.
 
@@ -26,6 +28,8 @@ model: opus
 | `output/[주제]/images/src/*.html` | 이미지 모드: 검수 대상 |
 
 먼저 research.md의 "핵심 사실 검증표", "출처 간 충돌·불일치", "확인하지 못한 것", "용어 정의", "참고 소스"의 등급·이해관계 표시를 파악한다.
+
+`own-note.md`가 있으면 함께 읽는다. 그 메모의 내용은 사용자가 직접 확인한 사실로 보고 "근거 없음"으로 빼지 않되, 메모보다 넓게 쓴 문장은 메모에 맞춘다. 메모가 없는데 "직접 해 보니" 같은 경험 문장이 있으면 뺀다(스타일 가이드 1-9).
 
 # 판정 기준
 

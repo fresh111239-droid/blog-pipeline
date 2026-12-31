@@ -4,6 +4,8 @@ Usage: python tools/build_upload.py output/[주제] --category 부동산
 Writes two files into the post folder:
   네이버 전용 업로드 파일.html, 티스토리 전용 업로드 파일.html
 Each has an info box (title, category, tags; not copied) and the body.
+When tistory.md exists the Tistory file is built from it (its own title, body and tags, gate T);
+otherwise both files carry final.md.
 Images are embedded as base64 so one copy carries text and images
 together. A "본문 복사" button copies the rendered body; the Tistory file
 also has "HTML 복사" for the editor's HTML mode. Prints a JSON report and
@@ -244,12 +246,12 @@ def _body(page: str) -> str:
 
 
 def verify_pages(naver: str, tistory: str, body_images: int, has_thumb: bool,
-                 title: str) -> tuple[list[str], dict]:
+                 title: str, tistory_images: int | None = None, tistory_title: str = "") -> tuple[list[str], dict]:
     """Check the written pages the way gate A does, so one command answers it."""
     problems: list[str] = []
     nb, tb = _body(naver), _body(tistory)
     n_imgs, t_imgs = nb.count("<img"), tb.count("<img")
-    want_t = body_images + (1 if has_thumb else 0)
+    want_t = (body_images if tistory_images is None else tistory_images) + (1 if has_thumb else 0)
     if n_imgs != body_images:
         problems.append(f"네이버 <img {n_imgs}개 (기준 본문 이미지 {body_images}개, 대표 제외)")
     if t_imgs != want_t:
@@ -268,8 +270,8 @@ def verify_pages(naver: str, tistory: str, body_images: int, has_thumb: bool,
         problems.append("티스토리 본문에 <h1>이 있다")
     if TAG_LINE_RE.search(TAG_RE.sub(" ", DATA_URI_RE.sub("", tb))):
         problems.append("티스토리 본문에 해시태그 줄이 있다(태그 칸에 넣는다)")
-    for name, body in (("네이버", nb), ("티스토리", tb)):
-        if title and TAG_RE.sub("", body).strip().startswith(title):
+    for name, body, own in (("네이버", nb, title), ("티스토리", tb, tistory_title or title)):
+        if own and TAG_RE.sub("", body).strip().startswith(own):
             problems.append(f"{name} 본문 첫머리에 글 제목이 있다")
     return problems, {"naver_imgs": n_imgs, "tistory_imgs": t_imgs, "leftovers": leftovers}
 
@@ -481,6 +483,46 @@ def render_page(platform: str, title: str, category: str, tags: str, notes: str,
                        notes=notes, buttons=buttons, body=body, extra_css=extra_css)
 
 
+def load_plan(folder: Path) -> dict:
+    """keywords.json next to the post (`own_check`, `related`); empty when missing or broken."""
+    try:
+        data = json.loads((folder / "keywords.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def own_check_note(plan: dict) -> str:
+    """Info-box lines only: things the user can look up and capture. Never part of the copied body."""
+    items = [v for v in plan.get("own_check") or [] if isinstance(v, dict) and v.get("what")]
+    if not items:
+        return ""
+    rows = "".join(f"<li>{html.escape(str(v['what']))} <b>({html.escape(str(v.get('where', '')))})</b></li>" for v in items)
+    return ("<dt>올리기 전에 더하면 좋은 직접 확인</dt><dd>화면 캡처 1장이나 직접 해 본 내용 한두 줄을 넣습니다. "
+            f"해 보지 않은 것은 쓰지 않습니다. 계좌번호·이름은 가립니다.<ul style=\"margin:4px 0 0\">{rows}</ul></dd>")
+
+
+def back_link_note(plan: dict) -> str:
+    items = [r for r in plan.get("related") or [] if isinstance(r, dict) and str(r.get("url", "")).startswith("https://")]
+    if not items:
+        return ""
+    rows = "".join(f'<li><a href="{html.escape(r["url"])}">{html.escape(r.get("title", ""))}</a></li>' for r in items)
+    return ("<dt>올린 뒤 이어 주기</dt><dd>같은 주제인 지난 글 맨 아래에도 이 글 링크를 더하면 서로 이어집니다."
+            f'<ul style="margin:4px 0 0">{rows}</ul></dd>')
+
+
+def tistory_source(folder: Path, blocks: list[Block]) -> tuple[list[Block], str]:
+    """Blocks for the Tistory page: tistory.md when written, else final.md. The AI-image notice
+    belongs to the picture, so it is carried over when tistory.md leaves it out."""
+    path = folder / "tistory.md"
+    if not path.is_file():
+        return blocks, "final.md"
+    own = parse(path.read_text(encoding="utf-8"))
+    if not any(b.kind == "notice" for b in own):
+        own += [b for b in blocks if b.kind == "notice"]
+    return own, "tistory.md"
+
+
 def build(folder: Path, category: str) -> dict:
     md = (folder / "final.md").read_text(encoding="utf-8")
     problems = []
@@ -491,19 +533,27 @@ def build(folder: Path, category: str) -> dict:
     if not title:
         problems.append("제목(# 줄)이 없다")
     images = [b.src for b in blocks if b.kind == "image"]
-    missing = [s for s in images if not (folder / s).is_file()]
+    t_blocks, t_source = tistory_source(folder, blocks)
+    t_title = next((b.text for b in t_blocks if b.kind == "title"), "")
+    if not t_title and t_source == "tistory.md":
+        problems.append("tistory.md에 제목(# 줄)이 없다")
+    t_images = [b.src for b in t_blocks if b.kind == "image"]
+    missing = [s for s in dict.fromkeys(images + t_images) if not (folder / s).is_file()]
     problems += [f"이미지 파일 없음: {s}" for s in missing]
     thumb = "images/thumbnail.png" if (folder / "images/thumbnail.png").is_file() else None
     if not thumb:
         problems.append("images/thumbnail.png가 없다")
     hashtags = next((b.text for b in blocks if b.kind == "hashtags"), "")
     words = [t.lstrip("#") for t in hashtags.split()]
+    t_words = [t.lstrip("#") for t in next((b.text for b in t_blocks if b.kind == "hashtags"), hashtags).split()]
+    plan = load_plan(folder)
     if problems and missing:
         return {"ok": False, "problems": problems}
 
     naver_notes = ("<dt>대표 이미지</dt><dd>이 파일 본문에는 <b>들어 있지 않습니다</b>(네이버 본문 5MB 제한). "
                    "images/thumbnail.png 또는 직접 만든 이미지를 에디터에서 직접 넣고 대표로 지정합니다.</dd>"
-                   "<dt>올리는 순서</dt><dd>네이버에 먼저 올리고 티스토리는 나중에 올립니다.</dd>")
+                   "<dt>올리는 순서</dt><dd>네이버에 먼저 올리고 티스토리는 나중에 올립니다.</dd>"
+                   + own_check_note(plan) + back_link_note(plan))
     naver_html = naver_body(blocks, folder)
     naver_bytes = len(naver_html.encode("utf-8"))
     if naver_bytes > NAVER_BODY_LIMIT:
@@ -513,19 +563,19 @@ def build(folder: Path, category: str) -> dict:
     tistory_notes = ("<dt>대표 이미지</dt><dd>본문 맨 위 이미지를 대표이미지로 지정합니다.</dd>"
                      "<dt>붙여넣기</dt><dd>HTML 복사 → 에디터 오른쪽 위 모드를 HTML로 바꾸고 붙여넣기 (글꼴·줄바꿈이 가장 정확합니다). "
                      "기본 모드에 붙여넣으려면 본문 복사를 씁니다.</dd>"
-                     "<dt>올리는 순서</dt><dd>네이버에 먼저 올린 뒤 올립니다.</dd>")
-    tistory = render_page("티스토리", title, category, ", ".join(words), tistory_notes,
+                     "<dt>올리는 순서</dt><dd>네이버에 먼저 올린 뒤 올립니다.</dd>" + own_check_note(plan))
+    tistory = render_page("티스토리", t_title, category, ", ".join(t_words), tistory_notes,
                           '<button onclick="copySource()">HTML 복사</button><button onclick="copyRendered()">본문 복사</button>',
-                          tistory_body(blocks, folder, thumb, title), TISTORY_CSS)
+                          tistory_body(t_blocks, folder, thumb, t_title), TISTORY_CSS)
     (folder / NAVER_FILE).write_text(naver, encoding="utf-8")
     (folder / TISTORY_FILE).write_text(tistory, encoding="utf-8")
-    page_problems, checks = verify_pages(naver, tistory, len(images), bool(thumb), title)
+    page_problems, checks = verify_pages(naver, tistory, len(images), bool(thumb), title, len(t_images), t_title)
     problems += page_problems
-    used = images + ([thumb] if thumb else [])
+    used = images + t_images + ([thumb] if thumb else [])
     jpeg_images = [s for s in dict.fromkeys(used) if _encoded((folder / s).resolve())[0] == "image/jpeg"]
 
     n_bold = len(re.findall(r"\*\*(.+?)\*\*", md))
-    return {"ok": not problems, "problems": problems, "title": title, "category": category,
+    return {"ok": not problems, "problems": problems, "title": title, "tistory_title": t_title, "tistory_source": t_source, "category": category,
             "images": len(images) + (1 if thumb else 0), "naver_body_bytes": naver_bytes,
             "checks": checks, "jpeg_images": jpeg_images,
             "bold": n_bold, "tags": words,
