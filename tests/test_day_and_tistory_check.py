@@ -35,6 +35,11 @@ def test_day_check_finds_a_sentence_used_twice(tmp_path):
     assert len(problems) == 1 and "거래 비용" in problems[0]  # the closing note is allowed to repeat
 
 
+def test_day_check_shows_how_each_post_opens(tmp_path):
+    post(tmp_path, "가", "비교형", "첫 문장이다. 둘째다.\n\n① 답: 하나다.\n\n▍첫 소제목\n\n본문이다.\n\n▍둘째 소제목")
+    assert day_check(tmp_path)["outline"] == ["가 | 첫 문장이다. | 첫 소제목 / 둘째 소제목"]
+
+
 def test_day_check_empty_folder_is_a_problem(tmp_path):
     assert not day_check(tmp_path)["ok"]
 

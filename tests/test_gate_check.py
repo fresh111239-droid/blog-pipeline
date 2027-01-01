@@ -3,7 +3,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from gate_check import check_factcheck, check_photos, check_research, parse_sources  # noqa: E402
+import pytest
+
+from gate_check import check_factcheck, check_photos, check_reader, check_research, main, parse_sources  # noqa: E402
 
 
 def _research(sources: int = 8, domains: int = 8, extra: str = "") -> str:
@@ -154,3 +156,78 @@ def test_one_page_under_several_addresses_is_one_try(tmp_path):
     (tmp_path / "images" / "photo-tries.md").write_text("".join(f"| {u} | 안 맞음 |\n" for u in same + other), encoding="utf-8")
     result = check_photos(tmp_path)
     assert result["tries"] == 3 and not result["ok"]
+
+
+def _reader_post(folder, reader, draft="구독료 할인과는 다른 개념이다.\n\n**다음 결제일** 전에 취소한다.", tistory=None):
+    (folder / "images").mkdir(parents=True, exist_ok=True)
+    (folder / "draft.md").write_text(draft, encoding="utf-8")
+    if tistory is not None:
+        (folder / "tistory.md").write_text(tistory, encoding="utf-8")
+    (folder / "reader.md").write_text("# 독자 검사\n\n" + reader, encoding="utf-8")
+
+
+def test_reader_fix_is_measured_against_the_copy_before_it(tmp_path):
+    note = '## 글 읽기: FIX\n\n1. [글] "다음 결제일 전에" | 언제인지 모른다 | 날짜 예를 넣는다\n'
+    was, now = tmp_path / "was", tmp_path / "now"
+    _reader_post(was, note)
+    _reader_post(now, note)
+    assert check_reader(now)["ok"]  # before the fix: the note is usable (** in the draft is ignored)
+    result = check_reader(now, was=was)
+    assert not result["ok"] and (result["items"], result["open"]) == (1, 1)
+    (now / "draft.md").write_text("1월 3일이 결제일이면 1월 2일까지 취소한다.", encoding="utf-8")
+    assert check_reader(now, was=was)["ok"]
+
+
+def test_reader_quote_that_is_not_in_the_post_is_a_problem(tmp_path):
+    _reader_post(tmp_path, '## 글 읽기: FIX\n\n1. [글] "없는 문장이다" | 모른다 | 뺀다\n')
+    assert any("없는 말" in p for p in check_reader(tmp_path)["problems"])
+
+
+def test_reader_pass_and_link_notes_do_not_block(tmp_path):
+    _reader_post(tmp_path, '## 글 읽기: PASS\n\n## 화면 확인: PASS\n\n1. [링크] "CES 일정" | 상관없다 | 보고에만\n')
+    assert check_reader(tmp_path)["ok"]
+    page = check_reader(tmp_path, "page")
+    assert page["ok"] and page["links"] == ["CES 일정"]
+
+
+@pytest.mark.parametrize("reader", [
+    "", "## 글 읽기\n", "## 글 읽기: FIX\n\n고칠 것이 많다\n",
+    '## 글 읽기: PASS\n\n1. [글] "구독료 할인" | 모른다 | 뺀다\n', "## 글 읽기: FIX\n\n1. 문장이 어렵다\n"])
+def test_reader_note_the_tool_cannot_use_is_a_problem(tmp_path, reader):
+    _reader_post(tmp_path, reader)
+    assert not check_reader(tmp_path)["ok"]
+
+
+def test_reader_page_part_looks_at_the_tistory_post_too(tmp_path):
+    note = '## 글 읽기: PASS\n\n## 화면 확인: FIX\n\n1. [글] "현물로 환매한다" | 모른다 | 푼다\n'
+    _reader_post(tmp_path, note, tistory="ETF는 현물로 환매한다.")
+    assert check_reader(tmp_path, "page")["ok"]
+    assert check_reader(tmp_path, "page", was=tmp_path)["open"] == 1
+
+
+def test_reader_image_item_closes_when_the_picture_is_remade_or_used_less(tmp_path):
+    note = '## 글 읽기: PASS\n\n## 화면 확인: FIX\n\n1. [이미지] "body-1.png" | 두 번 나온다 | 하나를 뺀다\n'
+    line = "![표](./images/body-1.png)"
+    was, now = tmp_path / "was", tmp_path / "now"
+    for folder in (was, now):
+        _reader_post(folder, note, draft=f"{line}\n\n{line}")
+        (folder / "images" / "body-1.png").write_bytes(b"old")
+    assert check_reader(now, "page", was=was)["open"] == 1
+    (now / "images" / "body-1.png").write_bytes(b"new")
+    assert check_reader(now, "page", was=was)["ok"]
+    (now / "images" / "body-1.png").write_bytes(b"old")
+    (now / "draft.md").write_text(line, encoding="utf-8")
+    assert check_reader(now, "page", was=was)["ok"]
+
+
+def test_reader_question_is_listed_but_not_measured(tmp_path):
+    _reader_post(tmp_path, '## 글 읽기: FIX\n\n1. [질문] "환불은 되나?" | 취소하면 바로 생긴다 | 취소 절에 답한다\n')
+    result = check_reader(tmp_path, was=tmp_path)
+    assert result["ok"] and result["verdict"] == "FIX" and result["questions"] == ["환불은 되나?"]
+
+
+def test_reader_command_exit_code(tmp_path, capsys):
+    assert main(["reader", str(tmp_path)]) == 1  # no reader.md
+    _reader_post(tmp_path, '## 글 읽기: FIX\n\n1. [글] "다른 개념이다" | 모른다 | 뺀다\n')
+    assert main(["reader", str(tmp_path)]) == 0
+    assert main(["reader", str(tmp_path), "--was", str(tmp_path)]) == 1

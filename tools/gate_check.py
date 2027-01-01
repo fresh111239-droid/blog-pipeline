@@ -6,6 +6,7 @@
     python tools/gate_check.py research "output/.../research.md" [--category "대출 / 정책"]
     python tools/gate_check.py factcheck "output/.../factcheck.md"
     python tools/gate_check.py photos "output/[주제]"
+    python tools/gate_check.py reader "output/[주제]" [--part page] [--was "고치기 전 사본 폴더"]
 
 종료 코드: ok면 0, 아니면 1.
 """
@@ -201,17 +202,86 @@ def check_photos(folder: Path) -> dict:
     return {"ok": ok, "problems": problems, "photos": photos, "tries": tries}
 
 
+READER_PARTS = {"text": "글 읽기", "page": "화면 확인"}
+READER_VERDICT = re.compile(r"[:：]\s*(PASS|FIX)\b")
+READER_ITEM = re.compile(r'^\s*\d+\.\s*\[(글|질문|이미지|링크)\]\s*["“](.+?)["”]\s*\|')
+NUMBERED = re.compile(r"^\s*\d+\.\s")
+
+
+def _bare(text: str) -> str:
+    """굵게·강조 표시와 띄어쓰기를 뺀 글. 옮겨 적은 말이 본문에 남아 있는지 찾을 때 쓴다."""
+    return re.sub(r"\*\*|==|[\s\"“”'‘’]", "", text)
+
+
+def _article(folder: Path, part: str) -> str:
+    names = ("draft.md",) if part == "text" else ("draft.md", "tistory.md")
+    return "\n".join((folder / n).read_text(encoding="utf-8") for n in names if (folder / n).is_file())
+
+
+def _image_changed(name: str, now: Path, was: Path, part: str) -> bool:
+    """그림을 다시 만들었거나, 글에서 쓰인 횟수가 줄었다."""
+    new, old = now / "images" / name, was / "images" / name
+    if _article(now, part).count(name) < _article(was, part).count(name):
+        return True
+    return new.is_file() and old.is_file() and new.read_bytes() != old.read_bytes()
+
+
+def _reader_problems(fixes: list[tuple[str, str]], folder: Path, part: str, was: Path | None) -> list[str]:
+    """고치기 전(was 없음)에는 가리킨 곳이 글에 있는지, 고친 뒤에는 그곳이 바뀌었는지 본다."""
+    article, problems = _bare(_article(folder, part)), []
+    for kind, quote in fixes:
+        if kind == "질문":
+            continue
+        found = _bare(Path(quote).name if kind == "이미지" else quote) in article
+        if was is None:
+            problems += [] if found else [f"글에 없는 말을 가리켰다: {quote[:40]}"]
+        elif found and not (kind == "이미지" and _image_changed(Path(quote).name, folder, was, part)):
+            problems.append(f"아직 그대로다: {quote[:40]}")
+    return problems
+
+
+def check_reader(folder: Path, part: str = "text", was: Path | None = None) -> dict:
+    """독자 검사(reader.md). was(고치기 전 사본)가 없으면 메모를 쓸 수 있는지, 있으면 적힌 곳이 고쳐졌는지 잰다.
+
+    지적이 맞는지는 판단하지 않는다.
+    """
+    title = READER_PARTS[part]
+    try:
+        text = (folder / "reader.md").read_text(encoding="utf-8")
+    except OSError as exc:
+        return {"ok": False, "problems": [f"파일을 읽지 못함: {exc}"], "verdict": None, "items": 0, "open": 0,
+                "questions": [], "links": []}
+    head = re.search(rf"^##\s*{title}(.*)$", text, re.M)
+    verdict = READER_VERDICT.search(head.group(1)) if head else None
+    lines = [line for line in _section(text, title).splitlines() if NUMBERED.match(line)]
+    items = [m.groups() for line in lines if (m := READER_ITEM.match(line))]
+    fixes = [(kind, quote) for kind, quote in items if kind != "링크"]
+    problems = []
+    if not verdict:
+        problems.append(f'"## {title}: PASS" 또는 "FIX" 줄이 없음')
+    elif (verdict.group(1) == "FIX") != bool(fixes):
+        problems.append(f"판정 {verdict.group(1)}인데 고칠 것이 {len(fixes)}개")
+    if len(items) != len(lines):
+        problems.append(f'모양이 다른 줄 {len(lines) - len(items)}개 (번호. [글] "옮긴 말" | 이유 | 방법)')
+    places = _reader_problems(fixes, folder, part, was)
+    return {"ok": not problems + places, "problems": problems + places, "verdict": verdict.group(1) if verdict else None,
+            "items": len(fixes), "open": len(places) if was else None,
+            "questions": [q for k, q in items if k == "질문"], "links": [q for k, q in items if k == "링크"]}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("kind", choices=["research", "factcheck", "photos"])
+    parser.add_argument("kind", choices=["research", "factcheck", "photos", "reader"])
     parser.add_argument("path")
     parser.add_argument("--category", default="")
+    parser.add_argument("--part", choices=list(READER_PARTS), default="text", help="reader만: text(글 읽기), page(화면 확인)")
+    parser.add_argument("--was", type=Path, help="reader만: 고치기 전 글 폴더 사본. 주면 적힌 곳이 고쳐졌는지 잰다")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     path = Path(args.path)
-    if args.kind == "photos":
-        result = check_photos(path)
+    if args.kind in ("photos", "reader"):
+        result = check_photos(path) if args.kind == "photos" else check_reader(path, args.part, args.was)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
     try:
