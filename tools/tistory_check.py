@@ -14,9 +14,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from post_stats import (BODY_MAX, SECTION_RE, body_lines, case_problems, hashtag_problems,  # noqa: E402
-                        keyword_re, plain_text, relative_date_problems, source_problems, summary_problems,
-                        title_line, unconfirmed_problems)
+from post_stats import (BODY_MAX, SECTION_RE, body_lines, case_problems, cover_problems,  # noqa: E402
+                        hashtag_problems, keyword_re, plain_text, relative_date_problems, source_problems,
+                        summary_problems, title_line, unconfirmed_problems, voice_problems)
 
 BODY_MIN = 1200  # catches a cut-off file. No new facts may enter, so a higher floor would force padding
 SHINGLE = 3
@@ -99,7 +99,7 @@ def check(new: str, old: str, main: str = "") -> dict:
     if not BODY_MIN <= chars <= BODY_MAX:
         problems.append(f"본문 {chars}자 (기준 {BODY_MIN}~{BODY_MAX}자)")
     problems += (summary_problems(new) + source_problems(new) + hashtag_problems(new) + relative_date_problems(new)
-                 + unconfirmed_problems(new) + case_problems(new, old))
+                 + unconfirmed_problems(new) + case_problems(new, old) + voice_problems(new) + cover_problems(new))
     return {"ok": not problems, "title": title, "body_chars": chars, "shared": round(ratio, 2),
             "images": len(images), "problems": problems}
 

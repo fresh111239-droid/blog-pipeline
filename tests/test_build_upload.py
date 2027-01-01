@@ -274,3 +274,14 @@ def test_own_check_stays_out_of_the_copied_body(tmp_path):
     info, body = (folder / NAVER_FILE).read_text(encoding="utf-8").split('<div id="body">', 1)
     assert "앱 &lt;화면&gt; 캡처" in info and "올린 뒤 이어 주기" in info
     assert "캡처" not in body and "이어 주기" not in body
+
+
+def test_cover_line_in_the_article_is_not_embedded_twice(tmp_path):
+    folder = make_post(tmp_path)
+    cover = "![대표 이미지](./images/thumbnail.png)\n\n▍"
+    (folder / "final.md").write_text(MD.replace("▍", cover, 1), encoding="utf-8")
+    (folder / "tistory.md").write_text(TISTORY_MD.replace("▍", cover, 1), encoding="utf-8")
+    report = build(folder, "부동산")
+    assert report["ok"], report["problems"]
+    assert report["cover_lines_removed"] == 2
+    assert report["checks"]["naver_imgs"] == 1 and report["checks"]["tistory_imgs"] == 1

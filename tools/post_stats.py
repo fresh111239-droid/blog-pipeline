@@ -12,7 +12,9 @@ autocomplete, tools/keyword_suggest.py). The main keyword must open the title
 (first 10 chars, once), appear in the intro and 2~6 times in the body; each sub
 must appear and at least one 소제목 must carry the main or a sub keyword.
 A missing keywords.json is a problem.
-Every post carries a three-line summary (① ② ③) under the intro for busy readers (style-guide 5-1).
+Every post carries a three-line summary (① ② ③) under the intro for busy readers (style-guide 5-1),
+at most one line of which may repeat the intro. Sentences that only pass on what a source said stay
+under VOICE_SHARE_MAX (style-guide 1-7), and the cover image is not placed in the body.
 Prints one JSON object and exits 1 when a limit is broken, so the
 orchestrator can use it at gate F. A short body is fixed by adding
 research.md content, never by padding (style-guide 7-4).
@@ -51,11 +53,26 @@ SUMMARY_BLOCK_RE = re.compile(r"^①.*\n\s*②.*\n\s*③", re.M)
 LIST_NO_RE = re.compile(r"^\s*(?:#{2,3}\s*)?(?:▍\s*)?\d{1,2}\.\s+")  # "▍1. ", "2. ": numbering, not a fact
 SUMMARY_LINE_RE = re.compile(r"^[①-⑨]\s*[^:：]{1,20}[:：]\s+\S")
 NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# 2027-01-01: two of three lines saying the intro again made the box useless. Measured on 12 summaries:
+# repeating lines share 0.66 or more of their words with the intro, useful ones mostly under 0.6.
+SUMMARY_REPEAT_SHARE = 0.6
+SUMMARY_REPEAT_MAX = 1  # one line may restate the answer
+WORD_RE = re.compile(r"[가-힣]{2,}|[A-Za-z]+|\d[\d.,]*")
+# style-guide 1-7: sentences that pass on what a source said ("한국 안내는 ~라고 적는다"). Posts of
+# 2026-12-26~31 mostly run 6~23%; the one that read like a relay was 32%. "발표한다" is left out: schedules use it.
+VOICE_SHARE_MAX = 0.25
+VOICE_SENTENCES_MIN = 10  # a share of fewer sentences says nothing
+REPORTED_RE = re.compile(
+    r"(?:안내|설명|평가|보도|지적|주장|분석|전망|추정|집계|소개|강조)(?:했다|한다|됐다|된다|하며|하고)"
+    r"|(?:적었|적는|밝혔|전했|말했|권했|알린|적고 있|적혀 있|쓰여 있|안내돼 있|안내되어 있)다(?=[.\s]|$)"
+    r"|고 (?:쓴|썼|봤)다(?=[.\s]|$)|에 따르면")  # "계속 쓴다"(use) is not reported speech
+NOT_PROSE_RE = re.compile(r"^\s*(?:\||※|\[|[①-⑨]|\*사진|#|▍|문제 소지)")
 
 SOURCES_RE = re.compile(r"^\W*(?:#+\s*)?(?:\*\*)?참고 출처")
 SOURCE_ITEM_RE = re.compile(r"^\s*[-*]\s+\S")
 LINK_RE = re.compile(r"\[[^\]]+\]\(https?://[^)\s]+\)")
 IMAGE_RE = re.compile(r"^\s*(?:!\[.*?\]\(.*?\)|\[IMAGE\s*:.*\])\s*$")
+COVER_RE = re.compile(r"thumbnail\.png|대표 이미지")
 SECTION_RE = re.compile(r"^(?:#{2,3}\s|▍)")
 BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 HL_RE = re.compile(r"==(.+?)==")
@@ -286,6 +303,19 @@ def number_set(text: str) -> set[str]:
     return {(n.rstrip("0").rstrip(".") if "." in n else n).lstrip("0") or "0" for n in found}
 
 
+def word_stems(text: str) -> set[str]:
+    """Words without most Korean endings: the first two syllables ("구독이", "구독은" -> "구독")."""
+    return {w[:2] if "가" <= w[0] <= "힣" else w.lower().rstrip(".,") for w in WORD_RE.findall(text)}
+
+
+def repeats(line: str, intro: str) -> bool:
+    """Mostly the intro's words, unless at least half of the line's numbers are new (another deadline, another price)."""
+    words, figures = word_stems(line), number_set(line)
+    if figures and len(figures - number_set(intro)) * 2 >= len(figures):
+        return False
+    return bool(words) and len(words & word_stems(intro)) / len(words) >= SUMMARY_REPEAT_SHARE
+
+
 def summary_problems(text: str) -> list[str]:
     """style-guide 5-1: exactly ① ② ③ between the intro and the first heading, each "이름: 내용", and no
     number the rest of the post leaves unexplained. build_upload turns every line that starts with a
@@ -307,6 +337,11 @@ def summary_problems(text: str) -> list[str]:
     long = [line for line in lines if len(line) > SUMMARY_LINE_MAX]
     if long:
         problems.append(f"{SUMMARY_LINE_MAX}자 넘는 요약 줄 {len(long)}개")
+    intro = plain_text([line for line in body[:first_head] if not CIRCLED_LINE_RE.match(line)])
+    repeated = [line for line in lines if repeats(line, intro)]
+    if len(repeated) > SUMMARY_REPEAT_MAX:
+        problems.append(f"도입을 되풀이하는 요약 줄 {len(repeated)}개: {' / '.join(line[:24] for line in repeated)} "
+                        f"({SUMMARY_REPEAT_MAX}개까지. 도입에 없는 숫자·기한·예외로 바꾼다)")
     rest = "\n".join(LIST_NO_RE.sub("", line) for line in body if line.strip() not in lines)
     lost = sorted(number_set(" ".join(lines)) - number_set(rest))
     if lost:
@@ -377,6 +412,29 @@ def unconfirmed_problems(text: str) -> list[str]:
     return [f"미확인 문장 {len(sentences)}개: {shown} (확인한 내용만 쓰고 이 문장은 뺀다)"]
 
 
+def prose_sentences(text: str) -> list[str]:
+    """Sentences of the running text, without tables, headings, links, the summary and closing notes."""
+    lines = [line for line in body_lines(text) if not NOT_PROSE_RE.match(line)]
+    return [s.strip() for s in re.split(r"(?<=[가-힣]\.)\s+|\n", plain_text(lines)) if s.strip()]
+
+
+def voice_problems(text: str) -> list[str]:
+    """style-guide 1-7: the writer explains; a source is named only for opinions and unofficial single-source facts."""
+    sentences = prose_sentences(text)
+    told = [s for s in sentences if REPORTED_RE.search(s)]
+    if len(sentences) < VOICE_SENTENCES_MIN or len(told) / len(sentences) <= VOICE_SHARE_MAX:
+        return []
+    shown = " / ".join(s[:30] for s in told[:3])
+    return [f"남의 말을 전달하는 문장 {len(told)}/{len(sentences)}개 (기준 {VOICE_SHARE_MAX:.0%} 이하): {shown} "
+            "(공식 자료의 사실은 주체 없이 글쓴이 문장으로 쓴다. 의견의 주체는 지우지 않는다, style-guide 1-3·1-7)"]
+
+
+def cover_problems(text: str) -> list[str]:
+    """The cover is added by the upload file (Tistory) or by hand (Naver); in the body it would show twice."""
+    found = [line for line in text.splitlines() if IMAGE_RE.match(line) and COVER_RE.search(line)]
+    return [f"본문에 대표 이미지 줄 {len(found)}개 (본문에는 본문 이미지만 둔다. 줄을 빼거나 설명을 본문 이미지 내용으로 바꾼다)"] if found else []
+
+
 def latin_words(text: str) -> list[str]:
     """Latin-letter words of 2+ chars, leaving out markdown links and bare URLs (copied titles/addresses)."""
     return [w for w in LATIN_RE.findall(URL_RE.sub(" ", MD_LINK_RE.sub(" ", text))) if len(w) >= 2]
@@ -430,6 +488,7 @@ def stats(text: str, keywords: dict | None = None, reference: str = "") -> dict:
     problems += relative_date_problems(text)
     problems += unconfirmed_problems(text)
     problems += case_problems(text, reference)
+    problems += voice_problems(text) + cover_problems(text)
     if keywords is not None:
         kw_problems, kw_notes = keyword_problems(text, keywords)
         problems += kw_problems

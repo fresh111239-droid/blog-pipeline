@@ -117,6 +117,7 @@ output/[YYYY-MM-DD]/
 - 글감(최대 6개)은 서로 의존하지 않으므로 서브에이전트를 동시에 돌려도 된다. 같은 카테고리에서 2개가 올라온 날(예: 게임 2개)은 키워드가 겹치지 않게 글마다 keywords.json의 `main`을 다르게 정한다.
 - 관문 확인, 리사이클 한도, 한도 초과 시 삭제 원칙은 `CLAUDE.md` 그대로다.
 - **사용자 썸네일(`user-images/`)을 쓴다.** 저장소에 올라온 파일이 입력 md와 같이 최신본이므로 `git fetch origin main` 후 `git ls-tree -r origin/main --name-only user-images`로 오늘 날짜(`[YYYY-MM-DD]_…_thumbnail.png`) 파일을 찾아 `git show`나 `git checkout origin/main -- user-images/`로 받는다. 파일명의 주제명은 하이픈이 공백을 대신하는 경우가 많으므로, 글 폴더 이름의 주제 부분은 **그 파일의 주제명(하이픈→공백)을 그대로** 쓴다(예: `2026-12-12_코스트코-실적_thumbnail.png` → `[해외경제] 코스트코 실적`). 매칭된 파일은 image-maker에게 경로를 직접 넘기고 `image-guide.md`의 "사용자가 만든 대표 이미지" 규칙으로 쓴다. 오늘 날짜 파일이 글감 수보다 적으면 있는 것만 쓴다.
+- **본문 사진을 모든 글에서 찾는다(2027-01-01).** 글마다 `python tools/gate_check.py photos "[글 폴더]"`가 `ok: true`여야 image-maker로 넘어간다(사진 2장 이상, 또는 서로 다른 페이지 4곳 이상을 찾아본 기록). 보고.md에 글마다 사진 수와 찾아본 곳 수를 적는다.
 - 외부 이미지는 `CLAUDE.md`의 "외부 이미지 확보"와 `guides/image-guide.md` 7장 조건(공공누리 제1유형·public domain·무료 스톡 사진, 오케스트레이터가 근거 확보)과 7장 C(뉴스 기사 사진, `tools/news_photo.py`)를 채울 때만 더한다. 못 채우면 직접 만든 이미지로 처리한다. 쓴 경우 `images/ext/`와 `ext-sources.md`도 Drive에 올리고 보고.md에 적는다.
 
 ## 6. 이미지 캡처 환경 (클라우드)
@@ -133,7 +134,7 @@ output/[YYYY-MM-DD]/
 2. **모든 파일을 파일 참조(`base64Content`에 `sha256:<해시>:<절대경로>`)로 올린다.** 텍스트 파일(.md, .html)도 같다. `textContent`나 base64 문자열에 내용을 직접 넣으면 파일 전체가 대화에 실려 토큰이 크게 든다(research.md 하나가 2만 토큰 안팎). `disableConversionToGoogleType: true`를 항상 넣고(빠지면 Google 문서로 바뀐다), `contentMimeType`은 `.md`는 `text/markdown`, `.html`은 `text/html`, `.png`는 `image/png`로 쓴다. 파일 참조가 거부된 파일만 base64를 직접 넣고, 보고.md에 "파일 참조 거부"로 적는다.
 3. 올린 뒤 응답의 `mimeType`과 `fileSize`가 로컬과 같은지 확인한다(Google 문서로 바뀌지 않았는지, 잘리지 않았는지).
 4. **글 폴더마다 올리는 것**: `네이버 전용 업로드 파일.html`, `티스토리 전용 업로드 파일.html`, `final.md`, `tistory.md`, `research.md`, `factcheck.md`, 그리고 `images/` 폴더(대표 이미지 `thumbnail.png`와 본문 `body-N.png` 전부. 파일 참조라 토큰이 들지 않고, 네이버 파일에는 대표 이미지가 없으며 사용자가 이미지 파일을 직접 쓰기도 한다). 카드뉴스는 `card-NN.png`와 `card-news.md`.
-5. **올리지 않는 것**: `draft.md`(final.md와 같다), `images/src/*.html`, `images/_sheet.jpg`, `input.md`, `keywords.json`, `ai_brief.json`, 캡처 스크립트, `node_modules`, 임시 파일. 외부 이미지를 쓴 경우 `images/ext/`와 `ext-sources.md`는 올린다. 올리지 않은 파일은 보고.md에 한 줄로 적는다.
+5. **올리지 않는 것**: `draft.md`(final.md와 같다), `images/src/*.html`, `images/_sheet.jpg`, `images/photo-tries.md`, `input.md`, `keywords.json`, `ai_brief.json`, 캡처 스크립트, `node_modules`, 임시 파일. 외부 이미지를 쓴 경우 `images/ext/`와 `ext-sources.md`는 올린다. 올리지 않은 파일은 보고.md에 한 줄로 적는다.
 6. 업로드가 실패하면 같은 파일을 1번 더 시도하고, 그래도 실패하면 보고.md의 "업로드 실패" 목록에 적는다.
 
 ## 7-1. 인스타그램 묶음 올리기 (2026-12-23부터)

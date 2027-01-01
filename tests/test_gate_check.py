@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from gate_check import check_factcheck, check_research, parse_sources  # noqa: E402
+from gate_check import check_factcheck, check_photos, check_research, parse_sources  # noqa: E402
 
 
 def _research(sources: int = 8, domains: int = 8, extra: str = "") -> str:
@@ -108,3 +108,49 @@ def test_factcheck_requires_image_facts_section():
 def test_factcheck_pending_item_blocks_but_empty_one_does_not():
     assert not check_factcheck(FACT_OK + "\n- 사람이 확인할 것: 시행일\n")["ok"]
     assert check_factcheck(FACT_OK + "\n- 사람이 확인할 것: 없음\n")["ok"]
+
+
+def _photo_post(tmp_path, photos: int = 0, rows: int = 0, fails: int = 0) -> Path:
+    images = tmp_path / "images"
+    images.mkdir(exist_ok=True)
+    body = "\n\n".join(f"![장면](./images/body-{i}.png)\n\n*사진: 매체{i}*" for i in range(photos))
+    (tmp_path / "draft.md").write_text("# 제목\n\n" + body, encoding="utf-8")
+    if rows:
+        (images / "ext-sources.md").write_text("".join(
+            f"| news-{i}.jpg | https://img.kr/{i}.jpg | https://a.kr/{i} | 없음 |\n" for i in range(rows)), encoding="utf-8")
+    if fails:
+        (images / "photo-tries.md").write_text("".join(f"| https://b.kr/{i} | 403 |\n" for i in range(fails)), encoding="utf-8")
+    return tmp_path
+
+
+def test_photos_need_two_in_the_post_or_enough_tries(tmp_path):
+    none = check_photos(_photo_post(tmp_path))
+    assert not none["ok"] and "0장" in none["problems"][0]
+    assert check_photos(_photo_post(tmp_path, photos=2))["ok"]
+
+
+def test_photo_tries_count_received_and_failed_pages_once(tmp_path):
+    tried = check_photos(_photo_post(tmp_path, rows=2, fails=2))
+    assert tried["ok"] and tried["tries"] == 4
+    (tmp_path / "images" / "photo-tries.md").write_text("| https://b.kr/0 | 403 |\n" * 5, encoding="utf-8")
+    assert check_photos(tmp_path)["tries"] == 3
+
+
+def test_photos_without_a_draft_fail(tmp_path):
+    assert not check_photos(tmp_path)["ok"]
+
+
+def test_tistory_pass_does_not_hide_an_image_fail():
+    text = FACT_OK.replace("이미지 검수: PASS", "이미지 검수: FAIL") + "\n## 티스토리 검수: PASS\n"
+    result = check_factcheck(text)
+    assert not result["ok"] and result["image_verdict"] == "FAIL"
+    assert check_factcheck(FACT_OK + "\n## 티스토리 검수: PASS\n")["ok"]
+
+
+def test_one_page_under_several_addresses_is_one_try(tmp_path):
+    _photo_post(tmp_path, photos=1)
+    same = ["https://a.kr/1", "https://a.kr/1/", "https://a.kr/1#top", "https://a.kr/1?utm_source=x"]
+    other = ["https://a.kr/view?id=1", "https://a.kr/view?id=2"]
+    (tmp_path / "images" / "photo-tries.md").write_text("".join(f"| {u} | 안 맞음 |\n" for u in same + other), encoding="utf-8")
+    result = check_photos(tmp_path)
+    assert result["tries"] == 3 and not result["ok"]

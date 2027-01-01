@@ -97,7 +97,22 @@ def append_source(out_dir: Path, row: dict) -> None:
         handle.write(line)
 
 
+def log_failure(out_dir: Path, article: str, reason: str) -> None:
+    """Keep failed tries, so gate_check can tell "looked and found none" from "never looked"."""
+    path = out_dir.parent / "photo-tries.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"| {article} | {reason} |\n")
+
+
 def run(article: str, out_dir: Path, name: str, outlet: str = "") -> dict:
+    result = fetch_photo(article, out_dir, name, outlet)
+    if not result["ok"]:
+        log_failure(out_dir, article, "; ".join(result["problems"]).replace("\n", " ").replace("|", "/"))
+    return result
+
+
+def fetch_photo(article: str, out_dir: Path, name: str, outlet: str = "") -> dict:
     result = {"ok": False, "file": "", "width": 0, "height": 0, "outlet": outlet, "credit": "", "problems": []}
     try:
         page = _get(article, limit=3_000_000).decode("utf-8", errors="replace")

@@ -5,6 +5,7 @@
 
     python tools/gate_check.py research "output/.../research.md" [--category "대출 / 정책"]
     python tools/gate_check.py factcheck "output/.../factcheck.md"
+    python tools/gate_check.py photos "output/[주제]"
 
 종료 코드: ok면 0, 아니면 1.
 """
@@ -16,7 +17,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 MIN_SOURCES = 8
 MIN_KINDS = 3
@@ -128,6 +129,7 @@ def _heading_verdicts(text: str) -> list[str]:
 def check_factcheck(text: str) -> dict:
     problems: list[str] = []
     head, _, image_part = text.partition("이미지 검수")
+    image_part = re.split(r"^#+\s*티스토리 검수", image_part, flags=re.M)[0]  # 뒤에 붙는 다른 검수의 판정은 세지 않는다
     text_verdicts = _heading_verdicts(head)
     text_verdict = text_verdicts[-1] if text_verdicts else None
     image_verdicts = _heading_verdicts("#" + image_part) if image_part else []
@@ -153,15 +155,65 @@ def check_factcheck(text: str) -> dict:
     }
 
 
+PHOTOS_MIN = 2  # image-guide 7장 C 5번: 사진형 2~4장
+PHOTO_TRIES_MIN = 4  # 이만큼 찾아봤으면 사진 없이 진행한다
+PHOTO_CAPTION = re.compile(r"^\s*\*사진\s*[:：]", re.M)
+PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+TRACKING = re.compile(r"^(?:utm_\w+|utm|fbclid|gclid)$")
+
+
+def _page_key(url: str) -> str:
+    """같은 기사를 가리키는 주소를 하나로 본다(#위치, 끝 빗금, 추적용 값은 버리고 기사 번호는 남긴다)."""
+    parts = urlparse(url)
+    query = urlencode([(k, v) for k, v in parse_qsl(parts.query) if not TRACKING.match(k)])
+    return f"{parts.netloc.lower().removeprefix('www.')}{parts.path.rstrip('/')}?{query}"
+
+
+def _tried_pages(images: Path) -> set[str]:
+    """사진을 찾아본 게시 페이지 주소. 받은 것(ext-sources.md 3번째 칸)과 못 받은 것(photo-tries.md)을 합친다."""
+    pages: set[str] = set()
+    for name, column in (("ext-sources.md", 2), ("ext/ext-sources.md", 2), ("photo-tries.md", 0)):
+        path = images / name
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) > column and (m := URL.search(cells[column])):
+                pages.add(_page_key(m.group(0)))
+    return pages
+
+
+def check_photos(folder: Path) -> dict:
+    """본문 사진이 있는지, 없으면 찾아보기는 했는지. 마커가 남은 draft는 받아 둔 파일로 센다."""
+    try:
+        draft = (folder / "draft.md").read_text(encoding="utf-8")
+    except OSError as exc:
+        return {"ok": False, "problems": [f"draft.md를 읽지 못함: {exc}"], "photos": 0, "tries": 0}
+    ext = folder / "images" / "ext"
+    received = sum(p.suffix.lower() in PHOTO_SUFFIXES for p in ext.iterdir()) if ext.is_dir() else 0
+    photos = received if "[IMAGE :" in draft else len(PHOTO_CAPTION.findall(draft))
+    tries = len(_tried_pages(folder / "images"))
+    ok = photos >= PHOTOS_MIN or tries >= PHOTO_TRIES_MIN
+    problems = [] if ok else [
+        f"본문 사진 {photos}장 (기준 {PHOTOS_MIN}장 이상). 찾아본 페이지 {tries}곳 (사진이 없으면 {PHOTO_TRIES_MIN}곳 이상 찾아본 뒤 넘어간다)"]
+    return {"ok": ok, "problems": problems, "photos": photos, "tries": tries}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("kind", choices=["research", "factcheck"])
+    parser.add_argument("kind", choices=["research", "factcheck", "photos"])
     parser.add_argument("path")
     parser.add_argument("--category", default="")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     path = Path(args.path)
+    if args.kind == "photos":
+        result = check_photos(path)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["ok"] else 1
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:

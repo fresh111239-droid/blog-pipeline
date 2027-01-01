@@ -109,3 +109,18 @@ def test_glob_works_inside_a_folder_with_brackets(tmp_path):
     (src / "body-2.html").write_text("x", encoding="utf-8")
     found = expand_html_args([str(src / "*.html")])
     assert [p.name for p in found] == ["body-1.html", "body-2.html"]
+
+
+def test_image_text_keeps_the_blog_tone():
+    from check_images import tone_problems
+    assert tone_problems([{**label("특정 기간이 지나면 저장한"), "text": "특정 기간이 지나면 저장한 작품은 만료됩니다"}])
+    assert tone_problems([label("먼저 봅니다. 그다음 저장")]) and tone_problems([label("확인하세요!")])
+    fine = ["기준이 아니다", "특징을 지니다", "신청 필요", "좋아요 수", "만료 전에는 횟수 제한 없이 시청"]
+    assert tone_problems([label(t) for t in fine]) == []
+    assert tone_problems([{"label": "막대", "font": None}]) == []
+
+
+@pytest.mark.parametrize("text", ["다시 저장할 수 있어요", "이렇게 보여요", "새로 받으면 돼요", "먼저 확인하십시오"])
+def test_other_polite_endings_are_caught(text):
+    from check_images import tone_problems
+    assert tone_problems([label(text)])

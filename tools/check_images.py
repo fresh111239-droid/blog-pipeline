@@ -11,8 +11,8 @@ source line or the moneyindex watermark (the user wants clean images; sources an
 credits go in the post text: the source list and a caption under photo images).
 For each file: wait for Pretendard, check the page fits the frame, check
 that every visible text run and every element marked data-content stays
-inside the 72px margin, that no text is smaller than 28px, and that there is
-no watermark or source line. The PNG is
+inside the 72px margin, that no text is smaller than 28px, that no text ends in
+"~합니다"/"~하세요" (the blog writes "~다"), and that there is no watermark or source line. The PNG is
 written either way; the exit code is 1 when any image has a problem.
 """
 import argparse
@@ -64,7 +64,7 @@ COLLECT_JS = """
     const range = document.createRange();
     range.selectNodeContents(node);
     for (const r of range.getClientRects()) {
-      if (r.width && r.height) items.push({label: node.textContent.trim().slice(0, 20),
+      if (r.width && r.height) items.push({label: node.textContent.trim().slice(0, 20), text: node.textContent.trim(),
         font: parseFloat(style.fontSize), left: r.left, top: r.top, right: r.right, bottom: r.bottom});
     }
   }
@@ -116,6 +116,20 @@ def watermark_problems(mark: dict | None, items: list[dict]) -> list[str]:
     if any(WATERMARK_TEXT in it["label"].lower() for it in items if it.get("font") is not None):
         problems.append(f"이미지에 '{WATERMARK_TEXT}' 글자를 넣지 않는다")
     return problems
+
+
+POLITE_RE = re.compile(r"([가-힣])니다(?![가-힣])|(?:세요|예요|에요|해요|있어요|없어요|돼요|여요|줘요|십시오)(?![가-힣])")
+FINAL_BIEUP = 17  # index of the ㅂ final consonant: 됩니다, 합니다, but not 아니다
+
+
+def is_polite(text: str) -> bool:
+    return any(m.group(1) is None or (ord(m.group(1)) - 0xAC00) % 28 == FINAL_BIEUP for m in POLITE_RE.finditer(text))
+
+
+def tone_problems(items: list[dict]) -> list[str]:
+    """The blog ends sentences in "~다", so its images do too (2027-01-01)."""
+    texts = dict.fromkeys(it.get("text", it["label"]) for it in items if it.get("font") is not None)
+    return [f"말투가 다르다: '{t[:40]}' (~다 또는 명사로 끝낸다)" for t in texts if is_polite(t)]
 
 
 _ALL_NAMES = set(CATEGORIES) | set(LEGACY_CATEGORIES)  # 옛 이름 태그가 든 이미지도 다시 검사할 수 있게 둔다
@@ -187,6 +201,7 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
         problems += layout_problems(items, safe_box(height))
         problems += watermark_problems(page.evaluate(WATERMARK_JS), items)
         problems += meta_problems(items, is_thumbnail=html.stem == "thumbnail")
+        problems += tone_problems(items)
         png = out_dir / f"{html.stem}.png"
         page.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": WIDTH, "height": height})
     finally:

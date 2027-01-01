@@ -529,26 +529,38 @@ def tistory_source(folder: Path, blocks: list[Block]) -> tuple[list[Block], str]
     return own, "tistory.md"
 
 
+COVER_FILE = "images/thumbnail.png"
+
+
+def without_cover(blocks: list[Block]) -> list[Block]:
+    """Drop cover-image lines: Tistory gets the cover on top and the Naver user adds it by hand,
+    so a line in the article would show it twice (2027-01-01)."""
+    return [b for b in blocks if not (b.kind == "image" and b.src.removeprefix("./") == COVER_FILE)]
+
+
 def build(folder: Path, category: str) -> dict:
     md = (folder / "final.md").read_text(encoding="utf-8")
     problems = []
     if "[IMAGE :" in md:
         problems.append("final.md에 [IMAGE : 마커가 남아 있다")
-    blocks = parse(md)
+    written = parse(md)
+    blocks = without_cover(written)
     title = next((b.text for b in blocks if b.kind == "title"), "")
     if not title:
         problems.append("제목(# 줄)이 없다")
     images = [b.src for b in blocks if b.kind == "image"]
-    t_blocks, t_source = tistory_source(folder, blocks)
+    t_written, t_source = tistory_source(folder, written)
+    t_blocks = without_cover(t_written)
+    removed = len(written) - len(blocks) + len(t_written) - len(t_blocks)
     t_title = next((b.text for b in t_blocks if b.kind == "title"), "")
     if not t_title and t_source == "tistory.md":
         problems.append("tistory.md에 제목(# 줄)이 없다")
     t_images = [b.src for b in t_blocks if b.kind == "image"]
     missing = [s for s in dict.fromkeys(images + t_images) if not (folder / s).is_file()]
     problems += [f"이미지 파일 없음: {s}" for s in missing]
-    thumb = "images/thumbnail.png" if (folder / "images/thumbnail.png").is_file() else None
+    thumb = COVER_FILE if (folder / COVER_FILE).is_file() else None
     if not thumb:
-        problems.append("images/thumbnail.png가 없다")
+        problems.append(f"{COVER_FILE}가 없다")
     hashtags = next((b.text for b in blocks if b.kind == "hashtags"), "")
     words = [t.lstrip("#") for t in hashtags.split()]
     t_words = [t.lstrip("#") for t in next((b.text for b in t_blocks if b.kind == "hashtags"), hashtags).split()]
@@ -583,7 +595,7 @@ def build(folder: Path, category: str) -> dict:
     n_bold = len(re.findall(r"\*\*(.+?)\*\*", md))
     return {"ok": not problems, "problems": problems, "title": title, "tistory_title": t_title, "tistory_source": t_source, "category": category,
             "images": len(images) + (1 if thumb else 0), "naver_body_bytes": naver_bytes,
-            "checks": checks, "jpeg_images": jpeg_images,
+            "checks": checks, "cover_lines_removed": removed, "jpeg_images": jpeg_images,
             "bold": n_bold, "tags": words,
             "files": [str(folder / NAVER_FILE), str(folder / TISTORY_FILE)]}
 

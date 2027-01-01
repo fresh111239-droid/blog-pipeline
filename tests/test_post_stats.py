@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from post_stats import SUMMARY_LINE_MAX, stats, summary_problems  # noqa: E402
+from post_stats import SUMMARY_LINE_MAX, cover_problems, stats, summary_problems, voice_problems  # noqa: E402
 
 
 LINKED_SOURCE = "- [기관, 자료명 (2026년 12월 9일)](https://example.go.kr/a)"
@@ -403,3 +403,72 @@ def test_heading_and_list_numbers_do_not_explain_a_summary_number():
 def test_summary_does_not_count_as_the_intro():
     post = make_kw_post(intro="도입이다.").replace("② 한도: 주택금융공사가", "② 한도: 보금자리론은 공사가")
     assert any("도입(첫 소제목 앞)" in p for p in kw_problems(post))
+
+
+def intro_post(intro: str, *lines: str) -> str:
+    return "\n".join(["# 제목", "", intro, "", *lines, "", "▍소제목", "본문이다.", "", "참고 출처", LINKED_SOURCE])
+
+
+def test_summary_must_not_repeat_the_intro():
+    intro = "월간 게임은 구독이 끝나면 쓸 수 없고, 할인 구매작은 구독이 끝나도 계속 쓴다."
+    repeated = intro_post(intro, "① 월간 게임: 구독이 끝나면 쓸 수 없다.", "② 할인 구매작: 구독이 끝나도 계속 쓴다.",
+                          "③ 취소: 결제한 기간까지 혜택이 남는다.")
+    assert any("되풀이" in p for p in summary_problems(repeated))
+    added = intro_post(intro, "① 월간 게임: 구독이 끝나면 쓸 수 없다.", "② 취소: 결제한 기간까지 혜택이 남는다.",
+                       "③ 카탈로그: 서비스에서 빠진 작품은 따로 사야 한다.")
+    assert summary_problems(added) == []  # one line may restate the answer
+
+
+def voice_post(reported: int, plain: int) -> str:
+    told = ["한국 안내는 구독이 끝나면 쓸 수 없다고 적는다."] * reported
+    own = ["구독이 끝나면 쓸 수 없다."] * plain
+    return "\n\n".join(["# 제목", "도입이다.", "▍소제목", *told, *own, "참고 출처", LINKED_SOURCE])
+
+
+def test_mostly_reported_sentences_fail():
+    assert "전달" in voice_problems(voice_post(8, 11))[0]
+    assert voice_problems(voice_post(4, 15)) == []
+
+
+def test_reported_sentences_in_one_paragraph_are_counted_one_by_one():
+    text = voice_post(0, 11).replace("▍소제목", "▍소제목\n\n" + "약관은 환불되지 않는다고 밝혔다. " * 8)
+    assert voice_problems(text)
+
+
+def test_schedule_announcements_are_not_reported_speech():
+    text = "\n\n".join(["# 제목", "▍소제목", *["연준은 1월 28일 성명을 발표한다."] * 12])
+    assert voice_problems(text) == []
+
+
+def test_short_text_is_not_judged_by_share():
+    assert voice_problems(voice_post(2, 1)) == []
+
+
+def test_cover_image_does_not_belong_in_the_body():
+    for line in ("![카드](./images/thumbnail.png)", "![대표 이미지, 카드](./images/body-1.png)", "[IMAGE : 대표 이미지, 잠긴 게임]"):
+        assert "대표 이미지" in cover_problems(f"# 제목\n\n{line}\n\n본문이다.")[0]
+        assert any("대표 이미지" in p for p in stats(f"# 제목\n\n{line}\n")["problems"])
+    assert cover_problems("# 제목\n\n![비교 표](./images/body-1.png)\n\n대표 이미지는 글 밖에 둔다.") == []
+
+
+def test_using_and_trying_are_not_reported_speech():
+    own = ["할인 구매작은 계속 쓴다.", "앱에서 눌러 봤다.", "두 기기에 나눠 썼다."] * 4
+    assert voice_problems("\n\n".join(["# 제목", "▍소제목", *own])) == []
+    told = ["약관은 환불이 없다고 쓴다.", "매체는 차이가 작다고 봤다.", "도움말은 지우라고 썼다."] * 4
+    assert voice_problems("\n\n".join(["# 제목", "▍소제목", *told]))
+
+
+def test_summary_line_with_mostly_new_numbers_is_not_a_repeat():
+    intro = "청년도약계좌 신청 기간은 12월 2일부터 13일까지다."
+    same = "① 신청 기간: 12월 2일부터 13일까지 신청 기간이다."
+    later = "② 추가 신청: 청년도약계좌 신청 기간은 1월 2일부터 10일까지다."
+    third = "③ 대상: 만 19세부터 34세까지다."
+    assert not any("되풀이" in p for p in summary_problems(intro_post(intro, same, later, third)))
+    costs = "RSP 비용은 0.20%, SPY 비용은 0.0945%이고 RSP는 종목마다 같은 비중이다."
+    lines = ("① 비중: RSP는 종목마다 같은 비중이다.", "② 비용: RSP 0.20%, SPY 0.0945%로 0.1055%p 차이다.", third)
+    assert any("되풀이" in p for p in summary_problems(intro_post(costs, *lines)))
+
+
+def test_reworded_reporting_is_still_counted():
+    told = ["일부 기기는 지원한다고 안내돼 있다.", "공단은 마감됐다고 알린다.", "약관에 그렇게 쓰여 있다."] * 4
+    assert voice_problems("\n\n".join(["# 제목", "▍소제목", *told]))

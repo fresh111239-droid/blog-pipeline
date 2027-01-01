@@ -64,7 +64,7 @@ def test_tistory_numbers_images_and_links_must_come_from_the_naver_post():
 
 
 def test_tistory_post_needs_its_own_summary():
-    with_summary = OLD.replace("▍1. 보수", "① 비중: 62.4%다.\n② 보수: 0.06%다.\n③ 예: 1만 달러면 6달러다.\n\n▍1. 보수")
+    with_summary = OLD.replace("▍1. 보수", "① 비중: 62.4%다.\n② 1년 비용: 1만 달러면 6달러다.\n③ 사는 곳: 증권사 앱이다.\n\n▍1. 보수")
     assert any("3줄 요약" in p for p in tistory_check(OLD, OLD)["problems"])
     assert not any("요약" in p for p in tistory_check(with_summary, OLD)["problems"])
 
@@ -134,3 +134,10 @@ def test_day_check_allows_the_same_photo_credit(tmp_path):
     for name, form in (("가", "비교형"), ("나", "계산형")):
         post(tmp_path, name, form, f"{name} 글이다.\n\n*사진: 한국부동산원 보도자료, 공공누리 제1유형*")
     assert day_check(tmp_path)["ok"]
+
+
+def test_tistory_checks_voice_and_cover_image_too():
+    told = "\n\n".join(["한국 안내는 구독이 끝나면 쓸 수 없다고 적는다."] * 12)
+    new = OLD.replace("![표](./images/body-1.png)", "![표](./images/thumbnail.png)\n\n" + told)
+    problems = " / ".join(tistory_check(new, OLD)["problems"])
+    assert "전달" in problems and "대표 이미지" in problems

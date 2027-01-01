@@ -61,3 +61,11 @@ def test_run_reports_missing_og_image(tmp_path, monkeypatch):
 def test_outlet_name_drops_the_site_slogan():
     page = '<meta property="og:site_name" content="오토뷰 | 자동차 구입 교과서">'
     assert news_photo.parse_article(page, "https://x.kr/n")["outlet"] == "오토뷰"
+
+
+def test_failed_try_is_recorded(tmp_path, monkeypatch):
+    monkeypatch.setattr(news_photo, "_get", lambda *a, **k: b"<html></html>")
+    out = tmp_path / "images" / "ext"
+    assert not news_photo.run("https://x.kr/n/3", out, "news-1")["ok"]
+    log = (tmp_path / "images" / "photo-tries.md").read_text(encoding="utf-8")
+    assert "https://x.kr/n/3" in log and "og:image" in log
