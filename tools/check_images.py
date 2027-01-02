@@ -12,7 +12,9 @@ credits go in the post text: the source list and a caption under photo images).
 For each file: wait for Pretendard, check the page fits the frame, check
 that every visible text run and every element marked data-content stays
 inside the 72px margin, that no text is smaller than 28px, that no text ends in
-"~합니다"/"~하세요" (the blog writes "~다"), and that there is no watermark or source line. The PNG is
+"~합니다"/"~하세요" (the blog writes "~다"), that there is no watermark or source line, and that
+nothing touches or covers anything else (image_overlap.py; body images also carry no text on photos).
+Korean words are kept whole and wrapped lines are balanced, so a title never ends in one stray word. The PNG is
 written either way; the exit code is 1 when any image has a problem.
 """
 import argparse
@@ -24,6 +26,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from build_upload import CATEGORIES, LEGACY_CATEGORIES
+from image_overlap import COLLECT_LAYOUT_JS, overlap_problems, photo_problems
 
 WIDTH = 1080
 THUMB_HEIGHT = 1080
@@ -34,6 +37,16 @@ SCALE = 2
 TOLERANCE = 1.0
 WATERMARK_TEXT = "moneyindex"
 PREINSTALLED_CHROMIUM = Path("/opt/pw-browsers/chromium")
+
+
+# Set once on body with zero specificity: it is inherited, and the page's own rules (and nowrap, pre) still win.
+WRAP_JS = """
+() => {
+  const style = document.createElement('style');
+  style.textContent = ':where(body){word-break:keep-all;overflow-wrap:break-word;text-wrap-style:balance}';
+  document.head.prepend(style);
+}
+"""
 
 
 class Box(NamedTuple):
@@ -189,7 +202,8 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
     page = browser.new_page(viewport={"width": WIDTH, "height": height}, device_scale_factor=SCALE)
     try:
         page.goto(html.resolve().as_uri())
-        page.evaluate("document.fonts.ready")
+        page.evaluate(WRAP_JS)
+        page.evaluate("document.fonts.ready.then(() => true)")
         problems = []
         if not page.evaluate(FONT_JS):
             problems.append("Pretendard가 로드되지 않았다")
@@ -202,6 +216,10 @@ def capture(browser, html: Path, out_dir: Path) -> dict:
         problems += watermark_problems(page.evaluate(WATERMARK_JS), items)
         problems += meta_problems(items, is_thumbnail=html.stem == "thumbnail")
         problems += tone_problems(items)
+        layout = page.evaluate(COLLECT_LAYOUT_JS)
+        problems += overlap_problems(layout)
+        if html.stem != "thumbnail":
+            problems += photo_problems(layout)
         png = out_dir / f"{html.stem}.png"
         page.screenshot(path=str(png), clip={"x": 0, "y": 0, "width": WIDTH, "height": height})
     finally:

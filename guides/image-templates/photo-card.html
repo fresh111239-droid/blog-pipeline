@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- 본보기: 사진형. 사진 위에는 아무 글자도 올리지 않는다. 태그와 제목은 사진 아래 흰 바탕에 둔다. 사진 주소·글자·색만 바꿔 쓴다. -->
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--c:#3F4F6B;--bg:#E9EDF4;--dk:#27334A}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:#fff;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#1f2340}
+.frame{width:1080px;height:1350px;border:1px solid #e3e5f0;display:flex;flex-direction:column;overflow:hidden}
+.photo{flex:none;height:600px;background:#d5dae4 url(../ext/news-1.jpg) center 50%/cover}
+.text{flex:1;display:flex;flex-direction:column;padding:48px 72px 80px}
+.tag{align-self:flex-start;background:var(--bg);color:var(--dk);font-weight:700;font-size:30px;padding:10px 26px;border-radius:999px}
+h1{margin-top:28px;font-size:58px;line-height:1.28;font-weight:800;letter-spacing:-1px}
+.cards{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:20px;padding-top:40px}
+.card{background:#f7f6fd;border:1px solid #e3e5f0;border-radius:18px;padding:26px 32px;display:flex;justify-content:space-between;align-items:center;gap:32px}
+.card .k{flex:none;font-size:32px;font-weight:700;color:var(--c)}
+.card .v{font-size:38px;font-weight:700;line-height:1.35;text-align:right}
+</style></head><body><div class="frame">
+<div class="photo"></div>
+<div class="text">
+  <span class="tag">자동차 · 배터리 용량</span>
+  <h1>EV3 에어, 배터리 58.3kWh와 81.4kWh로 나뉜다</h1>
+  <div class="cards">
+    <div class="card"><span class="k">스탠다드</span><span class="v">58.3kWh · 급속충전 29분</span></div>
+    <div class="card"><span class="k">롱레인지</span><span class="v">81.4kWh · 급속충전 31분</span></div>
+  </div>
+</div>
+</div></body></html>

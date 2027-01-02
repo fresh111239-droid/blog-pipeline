@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- 본보기: 기간 비교(막대). 겹치는 선이 없고, 날짜는 막대 안에만 쓰고, 아래 카드는 막대가 말하지 않은 것만 쓴다. 글자·색·폭만 바꿔 쓴다. -->
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--c:#3F4F6B;--bg:#E9EDF4;--dk:#27334A}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1350px;background:#fff;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#1f2340}
+.frame{width:1080px;height:1350px;padding:80px 72px;border:1px solid #e3e5f0;display:flex;flex-direction:column;align-items:stretch}
+.tag{align-self:flex-start;background:var(--bg);color:var(--dk);font-weight:700;font-size:30px;padding:10px 26px;border-radius:999px}
+h1{margin-top:32px;font-size:60px;line-height:1.28;font-weight:800;letter-spacing:-1px}
+.sub{margin-top:20px;font-size:34px;line-height:1.4;color:#6b7090}
+/* 머리말과 본체 사이는 56px 이상, 묶음과 묶음 사이는 48px. 본체가 남는 높이를 고르게 쓴다 */
+.main{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding-top:56px}
+.row .name{font-size:36px;font-weight:700;margin-bottom:18px}
+.track{height:104px;border-radius:16px;background:#f1f2f7}
+.bar{height:104px;border-radius:16px;background:var(--c);color:#fff;font-size:38px;font-weight:700;display:flex;align-items:center;padding:0 32px;white-space:nowrap}
+.row+.row{margin-top:48px}
+.note{background:#f7f6fd;border:1px solid #e3e5f0;border-radius:18px;padding:32px 36px}
+.note .k{font-size:30px;font-weight:700;color:var(--c)}
+.note .v{margin-top:10px;font-size:40px;font-weight:700;line-height:1.35}
+</style></head><body><div class="frame">
+<span class="tag">자동차 · 갱신 기간 예시</span>
+<h1>10월 1일생의 2026년 면허 갱신 기간</h1>
+<p class="sub">한국도로교통공단이 든 예시다</p>
+<div class="main">
+  <div>
+    <!-- 전체 기간(2026.1.1~2027.4.1)은 455일, 앞의 빈 구간은 91일: 91/455 = 20% -->
+    <div class="row"><p class="name">새 기준만 적용</p><div class="track"><div class="bar" style="margin-left:20%">2026.4.2 ~ 2027.4.1</div></div></div>
+    <div class="row"><p class="name">경과조치까지 더하면</p><div class="track"><div class="bar" style="background:#1f7d57">2026.1.1 ~ 2027.4.1</div></div></div>
+  </div>
+  <div class="note"><p class="k">차이</p><p class="v">경과조치를 더하면 3개월 먼저 시작한다</p></div>
+</div>
+</div></body></html>
